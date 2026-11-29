@@ -15,6 +15,10 @@ RetailMind AI is an incremental, end-to-end retail intelligence platform. Each d
 
 **Day 15 goal:** generate on-brand marketing visuals on demand with diffusion — instant creative assets reduce design cost and speed up campaigns.
 
+**Day 16 goal:** scale creative output with controlled image variations and a short promo clip — richer, cheaper visual content boosts marketing reach.
+
+**Day 17 goal:** make the platform more accessible and engaging with spoken support replies and search-by-image/description — natural voice and visual search help customers find and understand products faster.
+
 ---
 
 ## What shipped in Day 1
@@ -28,6 +32,10 @@ RetailMind AI is an incremental, end-to-end retail intelligence platform. Each d
 **Day 14 adds:** review theme summaries from a Hugging Face Transformers pipeline, a grounded support chatbot behind a thin LLM API client, and the first assistant CLI. The Day 1 churn pipeline and service are unchanged.
 
 **Day 15 adds:** a diffusion creative module that turns the same catalog into studio, lifestyle and social image prompts, with negative prompts, guidance scale, fixed seeds and a checked-in prompt library. It reuses Day 14's product metadata and brand voice; earlier modules are unchanged.
+
+**Day 16 adds:** img2img variations from catalog photos, a strength × guidance sweep with a contact sheet, an interpolated GIF promo clip and a curated campaign set. It extends the same creative module with no new dependency; earlier modules are unchanged.
+
+**Day 17 adds:** SpeechT5 voice replies, a CLIP text/image catalog index, text/image/multimodal search, and voice/search commands in the assistant and catalog UX. It completes the generation track with no new package; earlier modules are unchanged.
 
 ---
 
@@ -54,6 +62,10 @@ Key data facts:
 
 **Day 15 data:** no new dataset. Prompts are templated from the same `data/raw/product_catalog.json`, and the nine approved briefs are saved in `data/prompt_library.json`. The pretrained model is `runwayml/stable-diffusion-v1-5` from the Hugging Face Hub; it is downloaded only on the first real `generate` call.
 
+**Day 16 data:** catalog images from [Kaggle: fashion-product-images-small](https://www.kaggle.com/datasets/paramaggarwal/fashion-product-images-small) are the img2img starting point. Drop them into `data/fashion_product_images/images/` and match `data/catalog_init_index.json`; if they are absent, the module creates labeled placeholder cards so the workflow still runs. `data/campaign_selections.json` records the hand-picked outputs.
+
+**Day 17 data:** no new dataset. CLIP embeds the same `data/raw/product_catalog.json` text used by the assistant and the catalog images resolved by `data/catalog_init_index.json`; missing Kaggle images fall back to Day 16 placeholder cards. The generated index is `reports/clip_index.json`, and spoken answers are written to `reports/voice/`.
+
 ---
 
 ## Repository structure
@@ -61,11 +73,13 @@ Key data facts:
 ```text
 retailmind-ai/
 ├── data/
+│   ├── catalog_init_index.json     # Day 16: catalog image mapping for img2img
+│   ├── campaign_selections.json    # Day 16: hand-picked variation and clip filenames
 │   ├── prompt_library.json         # Day 15: nine approved image briefs
 │   └── raw/
 │       ├── Telco-Customer-Churn.csv
 │       ├── amazon_reviews_sample.csv   # Day 14: text, label, product_id
-│       └── product_catalog.json        # Days 14-15: products, policies, brand voice
+│       └── product_catalog.json        # Days 14-16: products, policies, brand voice
 ├── src/
 │   ├── config.py        # file names, column names, settings
 │   ├── data.py          # load, clean, split the data
@@ -99,24 +113,37 @@ retailmind-ai/
 │   ├── train_day13.py   # Day 13: DistilBERT (frozen and fine-tuned) vs TF-IDF for sentiment, plus ticket routing
 │   ├── sentiment_service.py   # the text module: predict_sentiment() and route_ticket()
 │   ├── demand_service.py   # the demand module: forecast_next_day() (Day 9), forecast_weeks() (Day 10)
-│   ├── assistant/       # Day 14: first assistant module
+│   ├── assistant/       # Days 14 and 17: assistant with spoken replies
 │   │   ├── data.py          # review and catalog loaders
 │   │   ├── prompts.py       # on-brand, grounded prompt templates
 │   │   ├── client.py        # thin OpenAI/Anthropic client (env-only key)
 │   │   ├── summarizer.py    # HF summarization pipeline → theme summaries
 │   │   ├── chatbot.py       # history + grounded retrieval + answers
-│   │   ├── service.py       # public facade + summaries/ask/chat CLI
+│   │   ├── tts.py           # Day 17: SpeechT5 voice synthesis + WAV writer
+│   │   ├── service.py       # facade + summaries/ask/chat/speak/search CLI
 │   │   └── __main__.py      # python -m src.assistant
-│   ├── creative/        # Day 15: diffusion marketing imagery
-│   │   ├── prompts.py       # catalog → prompts, styles, negative prompt, seeds
-│   │   ├── generator.py     # lazy StableDiffusionPipeline + seeded generation
-│   │   ├── service.py       # public facade + prompts/generate CLI
+│   ├── creative/        # Days 15-16: diffusion imagery and variations
+│   │   ├── prompts.py       # Day 15: catalog → prompts, styles, negative prompt, seeds
+│   │   ├── generator.py     # Day 15: lazy StableDiffusionPipeline + seeded generation
+│   │   ├── init_images.py   # Day 16: catalog init resolver + placeholder cards
+│   │   ├── variations.py    # Day 16: img2img sweep + contact sheet
+│   │   ├── video.py         # Day 16: interpolated GIF promo clip
+│   │   ├── curation.py      # Day 16: curated campaign manifest
+│   │   ├── service.py       # public facade + prompts/generate/variations/clip/curate CLI
 │   │   └── __main__.py      # python -m src.creative
+│   ├── multimodal/      # Day 17: CLIP multimodal catalog search
+│   │   ├── encoder.py       # CLIP text/image embeddings
+│   │   ├── index.py         # build index + text/image/multimodal ranking
+│   │   ├── service.py       # public facade + build/search CLI
+│   │   ├── __init__.py
+│   │   └── __main__.py      # python -m src.multimodal
 │   └── service.py       # predict() helper + command line
 ├── docs/
-│   ├── LEARNING_GUIDE.md   # Days 1-15 explained in plain English
+│   ├── LEARNING_GUIDE.md   # Days 1-17 explained in plain English
 │   ├── DAY14_INCREMENT.md  # Day 14: what was built and why
-│   └── DAY15_INCREMENT.md  # Day 15: what was built and why
+│   ├── DAY15_INCREMENT.md  # Day 15: what was built and why
+│   ├── DAY16_INCREMENT.md  # Day 16: what was built and why
+│   └── DAY17_INCREMENT.md  # Day 17: what was built and why
 ├── models/              # persisted pipeline + metrics (generated)
 ├── notebooks/
 │   ├── 01_eda_and_baseline.ipynb
@@ -130,11 +157,15 @@ retailmind-ai/
 │   ├── 09_day12_tfidf_sentiment.ipynb     # Day 12: classical review-sentiment baseline
 │   ├── 10_day13_bert_text.ipynb           # Day 13: BERT vs TF-IDF for sentiment and ticket routing
 │   ├── 11_day14_llm_assistant.ipynb       # Day 14: saved summaries, prompts and grounded chatbot
-│   └── 12_day15_diffusion_marketing.ipynb # Day 15: prompt library, controls and seeded calls
+│   ├── 12_day15_diffusion_marketing.ipynb # Day 15: prompt library, controls and seeded calls
+│   ├── 13_day16_variations_video.ipynb    # Day 16: img2img sweep, interpolation and curation
+│   └── 14_day17_voice_clip_search.ipynb   # Day 17: TTS replies and CLIP multimodal search
 ├── tests/
 │   ├── test_assistant.py # Day 14: offline tests with fake pipeline/LLM
-│   └── test_creative.py  # Day 15: offline tests with fake diffusion pipeline/image
-├── reports/             # data profile, detections, pictures, attention, Day 14 summaries, Day 15 assets
+│   ├── test_creative.py  # Day 15: offline tests with fake diffusion pipeline/image
+│   ├── test_day16.py     # Day 16: offline tests with fake img2img pipeline and GIFs
+│   └── test_day17.py     # Day 17: offline tests with fake TTS/CLIP components
+├── reports/             # data profile, CV pictures, Day 14 summaries, Day 15-17 generated assets
 ├── .env.example         # Day 14: API key variable names (no secrets)
 ├── requirements.txt
 └── README.md
@@ -196,6 +227,26 @@ python -m src.creative generate --dry-run --product RM-AUDIO-01 --style catalog
 # Day 15: render on a GPU machine (downloads ~4 GB on first run)
 python -m src.creative generate --product RM-AUDIO-01 --style catalog
 python -m src.creative generate --all-styles
+
+# Day 16: check init images and sweep size (no model download)
+python -m src.creative variations --dry-run --product RM-AUDIO-01
+
+# Day 16: render on a GPU machine, then make and curate the clip
+python -m src.creative variations --product RM-AUDIO-01 --style catalog
+python -m src.creative clip --select \
+  RM-AUDIO-01_catalog_s0.35_g5_seed101.png \
+  RM-AUDIO-01_catalog_s0.55_g7.5_seed101.png \
+  RM-AUDIO-01_catalog_s0.75_g10_seed101.png
+python -m src.creative curate
+
+# Day 17: build the CLIP index and search by text, image, or both
+python -m src.multimodal build
+python -m src.multimodal search "wireless headphones with long battery life"
+python -m src.multimodal search --image data/fashion_product_images/images/RM-AUDIO-01.jpg
+python -m src.assistant search "wireless headphones" --build
+
+# Day 17: speak a support answer (the first real call downloads SpeechT5)
+python -m src.assistant speak "How long does the battery last?" --product RM-AUDIO-01
 ```
 
 Run every command from the main project folder (the one that contains `src`).
@@ -215,6 +266,8 @@ Outputs:
 - `reports/review_summaries.json` — Day 14 theme summaries per product
 - `data/prompt_library.json` — Day 15's nine checked-in, reproducible image briefs
 - `reports/marketing/` and `reports/marketing_assets.json` — Day 15 generated images and their prompt/seed manifest (created on a GPU run, gitignored)
+- `reports/variations/`, `reports/promos/`, `reports/variation_manifest.json` and `reports/campaign_set.json` — Day 16 variations, GIF clip and curated asset set (created on a GPU run, gitignored)
+- `reports/clip_index.json` and `reports/voice/*.wav` — Day 17 CLIP product embeddings and generated speech (created on a real model run, gitignored)
 
 ---
 
@@ -798,7 +851,7 @@ bot.reset()
 python -m unittest discover -s tests
 ```
 
-The 28 tests use fake summarization, LLM/SDK and diffusion pipeline objects, so they need no API key, GPU or network and cover chunking, theme grouping, prompt grounding, env-only keys, both provider call paths, history trimming, seeded image prompts, negative prompts, image saving, JSON manifests and both CLIs. The real Day 14 pipeline was also run over the bundled 30 reviews; its output is saved in `reports/review_summaries.json`. Transformers is pinned to `<5` because v5 removed the `summarization` pipeline, Anthropic to `<1` because v2 dropped the `temperature` argument, and diffusers to `<0.36` because newer versions require a Hugging Face Hub major version that conflicts with Transformers.
+The 56 tests use fake summarization, LLM/SDK, diffusion, img2img, TTS and CLIP objects, so they need no API key, GPU or network and cover chunking, theme grouping, prompt grounding, env-only keys, both provider call paths, history trimming, seeded image prompts, negative prompts, catalog init resolution, strength sweeps, GIF interpolation, curated manifests, WAV writing, text/image embeddings and all CLIs. The real Day 14 pipeline was also run over the bundled 30 reviews; its output is saved in `reports/review_summaries.json`. Transformers is pinned to `<5` because v5 removed the `summarization` pipeline, Anthropic to `<1` because v2 dropped the `temperature` argument, and diffusers to `<0.36` because newer versions require a Hugging Face Hub major version that conflicts with Transformers.
 
 ---
 
@@ -829,9 +882,74 @@ python -m src.creative generate --product RM-AUDIO-01 --style catalog
 
 The first two commands work on any laptop. The third needs a GPU runtime and downloads about 4 GB on first use. This session had no GPU, so no real PNG was committed; the nine offline tests use a fake pipeline and image.
 
+---
+
+## Day 16 — Image variations and a promo clip
+
+The full increment note is in [`docs/DAY16_INCREMENT.md`](docs/DAY16_INCREMENT.md), the plain-English chapter is in [`docs/LEARNING_GUIDE.md`](docs/LEARNING_GUIDE.md#4m-day-16-variations-from-a-photo-and-a-short-promo-clip), and the saved walkthrough is in [`notebooks/13_day16_variations_video.ipynb`](notebooks/13_day16_variations_video.ipynb).
+
+### What it does
+
+- **Img2img from catalog photos:** `data/catalog_init_index.json` maps each product to a Fashion Product Images file under `data/fashion_product_images/images/`; missing files fall back to labeled placeholder cards.
+- **Controlled sweep:** strength (`0.35`, `0.55`, `0.75`) × guidance (`5`, `7.5`, `10`) with fixed seeds gives nine variations per brief, plus a labeled contact sheet for human curation.
+- **Promo clip:** three approved stills are blended frame by frame and saved as a short animated GIF with Pillow; no extra video package is needed.
+- **Curation:** `data/campaign_selections.json` records the chosen filenames, and `curate` writes `reports/campaign_set.json` from the generated manifest.
+
+### The three teaching sessions
+
+1. **Img2img and strength** — start from a real photo and decide how far the model may change it.
+2. **Sweep** — change only strength and guidance so their effect is visible, then pick from the contact sheet.
+3. **Interpolation and curation** — blend approved stills into a clip and record the final selection.
+
+### Try it
+
+```bash
+python -m src.creative variations --dry-run --product RM-AUDIO-01
+python -m src.creative variations --product RM-AUDIO-01 --style catalog
+python -m src.creative clip --select \
+  RM-AUDIO-01_catalog_s0.35_g5_seed101.png \
+  RM-AUDIO-01_catalog_s0.55_g7.5_seed101.png \
+  RM-AUDIO-01_catalog_s0.75_g10_seed101.png
+python -m src.creative curate
+```
+
+The dry run and the 13 offline tests work on any laptop. Real generation needs a GPU, and the Kaggle images are not bundled, so placeholder init cards are used until you add them.
+
+---
+
+## Day 17 — TTS voice replies and CLIP multimodal search
+
+The full increment note is in [`docs/DAY17_INCREMENT.md`](docs/DAY17_INCREMENT.md), the plain-English chapter is in [`docs/LEARNING_GUIDE.md`](docs/LEARNING_GUIDE.md#4n-day-17-voice-replies-and-search-by-text-or-picture), and the saved walkthrough is in [`notebooks/14_day17_voice_clip_search.ipynb`](notebooks/14_day17_voice_clip_search.ipynb).
+
+### What it does
+
+- **Voice replies:** `python -m src.assistant speak` answers a support question with Day 14's grounded bot, then uses Hugging Face SpeechT5 to write a mono WAV. `--dry-run` prints the reply without loading a model.
+- **Shared embeddings:** CLIP encodes catalog text and catalog images into normalized vectors, saved with product metadata in `reports/clip_index.json`.
+- **Three search modes:** text-only compares text vectors, image-only compares image vectors, and combined queries blend both inputs 50/50.
+- **Two UX paths:** `python -m src.multimodal search ...` is the catalog UX; `python -m src.assistant search ...` puts the same search inside the assistant CLI.
+
+### The three teaching sessions
+
+1. **TTS** — turn a written support answer into spoken audio with SpeechT5 and a standard WAV writer.
+2. **CLIP embeddings** — put product text and product photos in one vector space so they can be compared directly.
+3. **Multimodal search** — rank by text, by image, or by both, closing the generation track with text, image, video, voice and search.
+
+### Try it
+
+```bash
+python -m src.multimodal build
+python -m src.multimodal search "wireless headphones with long battery life"
+python -m src.multimodal search --image data/fashion_product_images/images/RM-AUDIO-01.jpg
+python -m src.assistant search "wireless headphones" --build
+python -m src.assistant speak "How long is the warranty?" --dry-run
+python -m src.assistant speak "How long does the battery last?" --product RM-AUDIO-01
+```
+
+The dry run and the 15 Day 17 offline tests work on any laptop. Real TTS and CLIP calls download Hugging Face models, and the Kaggle images are not bundled, so placeholder product cards are used until you add them.
+
 ### Next iteration
 
-Create product image variations with **img2img** from an approved shot, then assemble a short promo video clip. Neither is implemented yet.
+Phase 4 begins: build a **vector-DB knowledge base** for grounded retrieval. Neither that database nor its API is implemented yet.
 
 ---
 
@@ -863,13 +981,14 @@ Create product image variations with **img2img** from an approved shot, then ass
 - [x] **Day 13** — DistilBERT for sentiment and ticket routing: fine-tuned BERT beats TF-IDF by 3.2 points (0.902 vs 0.870), frozen BERT ties it, ticket routing shows no lift
 - [x] **Day 14** — LLM review summaries + grounded support chatbot (first assistant module); 19 offline tests and a real HF pipeline run
 - [x] **Day 15** — On-brand marketing imagery with Stable Diffusion; prompt library, fixed seeds and 9 offline tests
-- [ ] **Day 16** — Try-it challenge: img2img variations and a short promo video clip
-- [ ] Later — class-imbalance handling, API layer, monitoring, deployment
+- [x] **Day 16** — Img2img variations, strength × guidance sweep, GIF promo clip and curated campaign set; 13 offline tests
+- [x] **Day 17** — SpeechT5 voice replies and CLIP text/image/multimodal product search; 15 offline tests close the generation track
+- [ ] Phase 4 begins — vector-DB knowledge base for grounded retrieval; later: API layer, monitoring, deployment
 
 ---
 
 ## Tech stack
 
-`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` · `torch` · `openai` / `anthropic` (Day 14) · `diffusers` (Day 15) — Python 3.11 or 3.12
+`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` (Days 13-14, 17 TTS/CLIP) · `torch` · `openai` / `anthropic` (Day 14) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
 
 Built as part of the **RetailMind AI** 35-day incremental project.

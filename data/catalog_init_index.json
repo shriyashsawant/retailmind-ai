@@ -1,0 +1,21 @@
+{
+  "source": "Kaggle paramaggarwal/fashion-product-images-small. Copy real product photos into data/fashion_product_images/images/ with these filenames, or edit the filenames to match your files.",
+  "expected_size": 512,
+  "products": {
+    "RM-AUDIO-01": {
+      "filename": "RM-AUDIO-01.jpg",
+      "label": "Studio Wireless Headphones",
+      "fallback_color": [226, 238, 250]
+    },
+    "RM-HOME-02": {
+      "filename": "RM-HOME-02.jpg",
+      "label": "Brew Daily Coffee Maker",
+      "fallback_color": [246, 232, 218]
+    },
+    "RM-FIT-03": {
+      "filename": "RM-FIT-03.jpg",
+      "label": "Balance Yoga Mat",
+      "fallback_color": [228, 242, 228]
+    }
+  }
+}

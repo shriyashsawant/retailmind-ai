@@ -1,0 +1,9 @@
+{
+  "note": "Hand-picked from the strength/guidance sweep. Filenames match the manifest outputs, so curating needs no model or GPU.",
+  "variations": [
+    "RM-AUDIO-01_catalog_s0.55_g7.5_seed101.png",
+    "RM-HOME-02_lifestyle_s0.55_g7.5_seed213.png",
+    "RM-FIT-03_social_s0.55_g7.5_seed326.png"
+  ],
+  "clip": "hero_promo.gif"
+}

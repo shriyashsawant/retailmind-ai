@@ -74,3 +74,24 @@ MARKETING_STYLES = ("catalog", "lifestyle", "social")
 MARKETING_GUIDANCE_SCALE = 7.5
 MARKETING_INFERENCE_STEPS = 30
 MARKETING_IMAGE_SIZE = 512
+
+# --- Day 16: image variations and promo clips ---
+INIT_INDEX_PATH = "data/catalog_init_index.json"
+VARIATION_FOLDER = "reports/variations"
+VARIATION_MANIFEST_PATH = "reports/variation_manifest.json"
+PROMO_FOLDER = "reports/promos"
+CAMPAIGN_SET_PATH = "reports/campaign_set.json"
+CAMPAIGN_SELECTIONS_PATH = "data/campaign_selections.json"
+STRENGTH_SWEEP = (0.35, 0.55, 0.75)
+GUIDANCE_SWEEP = (5.0, 7.5, 10.0)
+CLIP_STEPS_PER_PAIR = 3
+CLIP_FRAME_DURATION_MS = 220
+
+TTS_MODEL = "microsoft/speecht5_tts"
+TTS_VOCODER_MODEL = "microsoft/speecht5_hifigan"
+TTS_SAMPLE_RATE = 16000
+TTS_OUTPUT_FOLDER = "reports/voice"
+TTS_MAX_WORDS = 60
+CLIP_MODEL = "openai/clip-vit-base-patch32"
+CLIP_INDEX_PATH = "reports/clip_index.json"
+SEARCH_RESULT_LIMIT = 3

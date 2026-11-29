@@ -27,3 +27,13 @@ models/sentiment_distilbert_finetuned/
 # Day 15 generated marketing images and manifest (prompt library is committed)
 reports/marketing/
 reports/marketing_assets.json
+
+# Day 16 generated variations, clips and manifests (selection files are committed)
+reports/variations/
+reports/promos/
+reports/variation_manifest.json
+reports/campaign_set.json
+
+# Day 17 generated speech and CLIP index
+reports/voice/
+reports/clip_index.json

@@ -1,4 +1,4 @@
-# RetailMind learning guide: Days 1 to 15, from the beginning
+# RetailMind learning guide: Days 1 to 17, from the beginning
 
 This guide explains what the code does and **why**, in plain English. Read it with the code open next to it. Every "file" name below is in the `src/` folder.
 
@@ -438,6 +438,34 @@ For our CNN, Trouser, Bag, Sandal and Ankle boot are almost always right (96% to
 
 ---
 
+## 4m. Day 16: variations from a photo, and a short promo clip
+
+**The new problem.** Day 15 made images from words alone. A campaign often starts with an approved product photo instead, and wants a family of variations plus a short clip. Day 16 reuses the catalog prompts but begins with a real picture.
+
+**Session 1 — img2img and strength.** In text-to-image the model starts from pure noise. In **img2img** it starts from our catalog photo. The `strength` setting says how far we let it wander: `0.35` keeps the original mostly intact, `0.75` reinterprets it. The prompt still steers the result, so the variations stay on brand.
+
+**Session 2 — a controlled sweep.** We try three strengths (`0.35`, `0.55`, `0.75`) and three guidance scales (`5`, `7.5`, `10`), always with the same seed. Because only those two numbers change, we can actually see what each one does. A contact sheet puts the nine results side by side so a person — not the model — picks the winner.
+
+**Session 3 — clip and curation.** We take three approved stills, blend the pixels between them one step at a time, and save the sequence as an animated GIF. That is a real short promo clip without adding a video package. The chosen filenames are written in `data/campaign_selections.json`, so `python -m src.creative curate` rebuilds the campaign set from the manifest later.
+
+**Try it:** `python -m src.creative variations --dry-run` shows which init images would be used without loading a model. On a GPU machine, `variations`, then `clip --select ...`, then `curate` produces the asset family. The Kaggle fashion images are not bundled, so the code uses labeled placeholder cards until you drop the real files into `data/fashion_product_images/images/`. Full write-up: `docs/DAY16_INCREMENT.md`; saved walkthrough: `notebooks/13_day16_variations_video.ipynb`.
+
+---
+
+## 4n. Day 17: voice replies and search by text or picture
+
+**The new problem.** Day 14 wrote grounded support answers, and Days 15–16 generated images and clips. Customers still have to read those answers, and shoppers still have to find products by typing the right words. Day 17 adds a voice channel and lets a picture act as a search query.
+
+**Session 1 — TTS.** Text-to-speech turns the assistant's written answer into audio. We use Hugging Face SpeechT5 through `transformers`, trim long replies so they sound natural, and write a standard mono WAV file. `python -m src.assistant speak "How long does the battery last?" --product RM-AUDIO-01` speaks one grounded answer; `--dry-run` prints the reply without loading a model.
+
+**Session 2 — CLIP embeddings.** CLIP learns to put a description and a picture of the same thing near each other in a shared numeric space. We embed each product's catalog text and its catalog image, normalize both vectors, and save them in `reports/clip_index.json`. Normalizing means ranking can use a simple dot product, called cosine similarity.
+
+**Session 3 — multimodal search.** A text query is compared with product text; an image query is compared with product photos; using both blends the two query vectors 50/50. The same search is available as a catalog UX (`python -m src.multimodal search ...`) and inside the assistant (`python -m src.assistant search ...`). Together with Days 12–16, this completes the generation track: text, image, video, voice and multimodal search.
+
+**Try it:** `python -m src.multimodal build` creates the index, then try `python -m src.multimodal search "wireless headphones"` and `python -m src.assistant speak "How long is the warranty?" --dry-run`. The 15 Day 17 offline tests use fake TTS and CLIP components, so they need no model download. Full write-up: `docs/DAY17_INCREMENT.md`; saved walkthrough: `notebooks/14_day17_voice_clip_search.ipynb`.
+
+---
+
 ## 5. The model zoo: what each model is, in one or two lines
 
 First, two families of problem:
@@ -506,6 +534,15 @@ Notice: the **big** gain came from understanding the problem (use `balanced` so 
 | Negative prompt | a list of unwanted features that steers generation away from mistakes |
 | Guidance scale | how strongly the model follows the prompt |
 | Seed | the number that fixes the starting noise, making an image reproducible |
+| Img2img | generation that starts from an existing picture instead of pure noise |
+| Strength | how much an img2img run may change the starting picture |
+| Interpolation | making in-between frames by blending two images a little at a time |
+| Curation | a human choosing the approved assets and recording those choices |
+| TTS | text-to-speech, turning written words into audio |
+| CLIP | a model that maps text and images into the same vector space |
+| Embedding | a list of numbers that represents meaning in a comparable form |
+| Cosine similarity | a similarity score based on the angle between two vectors |
+| Multimodal search | searching with more than one kind of input, such as text plus an image |
 | Bagging / boosting | trees that vote together / trees that fix each other's mistakes |
 
 ---
@@ -521,3 +558,7 @@ Notice: the **big** gain came from understanding the problem (use `balanced` so 
 7. Run `python -m src.assistant ask "Does it come in blue?" --product RM-AUDIO-01`. The catalog does not say, so the chatbot should hand off instead of guessing.
 8. Run `python -m src.creative prompts --style social` and compare the three prompts. What changed, and what stayed on brand?
 9. On a GPU machine, generate the same brief twice and then once with `--seed 999`. Which two images match, and why?
+10. Run `python -m src.creative variations --dry-run`. What is the init source for each product, and how would you switch it to real Kaggle photos?
+11. After a variation sweep, compare strength `0.35` with `0.75`. Which stays closer to the catalog photo, and which is more creative?
+12. Run `python -m src.assistant speak "How long is the warranty?" --dry-run`. Why does dry run need no TTS model?
+13. Build the CLIP index, then search with text only and with the same text plus a product image. Which mode feels more useful for "something like this"?
