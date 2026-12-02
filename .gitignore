@@ -37,3 +37,6 @@ reports/campaign_set.json
 # Day 17 generated speech and CLIP index
 reports/voice/
 reports/clip_index.json
+
+# Day 18 persisted vector store
+reports/rag_index/

@@ -95,3 +95,11 @@ TTS_MAX_WORDS = 60
 CLIP_MODEL = "openai/clip-vit-base-patch32"
 CLIP_INDEX_PATH = "reports/clip_index.json"
 SEARCH_RESULT_LIMIT = 3
+
+# --- Day 18: RAG knowledge base ---
+PRODUCT_STYLES_FILE = "data/fashion_product_images/styles.csv"  # Kaggle: fashion-product-images-small
+RAG_INDEX_DIR = "reports/rag_index"
+RAG_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+RAG_CHUNK_SIZE = 350
+RAG_CHUNK_OVERLAP = 60
+RAG_TOP_K = 4

@@ -19,6 +19,8 @@ RetailMind AI is an incremental, end-to-end retail intelligence platform. Each d
 
 **Day 17 goal:** make the platform more accessible and engaging with spoken support replies and search-by-image/description — natural voice and visual search help customers find and understand products faster.
 
+**Day 18 goal:** build a searchable knowledge base of products and policies via embeddings — semantic retrieval is the foundation for grounded, accurate assistant answers.
+
 ---
 
 ## What shipped in Day 1
@@ -36,6 +38,8 @@ RetailMind AI is an incremental, end-to-end retail intelligence platform. Each d
 **Day 16 adds:** img2img variations from catalog photos, a strength × guidance sweep with a contact sheet, an interpolated GIF promo clip and a curated campaign set. It extends the same creative module with no new dependency; earlier modules are unchanged.
 
 **Day 17 adds:** SpeechT5 voice replies, a CLIP text/image catalog index, text/image/multimodal search, and voice/search commands in the assistant and catalog UX. It completes the generation track with no new package; earlier modules are unchanged.
+
+**Day 18 adds:** a RAG knowledge base that collects product/policy docs, chunks them with overlap, embeds them with sentence-transformers, and stores searchable vectors in FAISS. The index persists to disk for the next grounded RAG assistant increment.
 
 ---
 
@@ -65,6 +69,8 @@ Key data facts:
 **Day 16 data:** catalog images from [Kaggle: fashion-product-images-small](https://www.kaggle.com/datasets/paramaggarwal/fashion-product-images-small) are the img2img starting point. Drop them into `data/fashion_product_images/images/` and match `data/catalog_init_index.json`; if they are absent, the module creates labeled placeholder cards so the workflow still runs. `data/campaign_selections.json` records the hand-picked outputs.
 
 **Day 17 data:** no new dataset. CLIP embeds the same `data/raw/product_catalog.json` text used by the assistant and the catalog images resolved by `data/catalog_init_index.json`; missing Kaggle images fall back to Day 16 placeholder cards. The generated index is `reports/clip_index.json`, and spoken answers are written to `reports/voice/`.
+
+**Day 18 data:** product metadata and policies come from `data/raw/product_catalog.json`; optional product metadata can also be loaded from Kaggle `data/fashion_product_images/styles.csv` when present. The persisted vector store is written to `reports/rag_index/` (gitignored).
 
 ---
 
@@ -137,13 +143,21 @@ retailmind-ai/
 │   │   ├── service.py       # public facade + build/search CLI
 │   │   ├── __init__.py
 │   │   └── __main__.py      # python -m src.multimodal
+│   ├── rag/             # Day 18: RAG knowledge base foundations
+│   │   ├── corpus.py        # collect product/policy docs (+ optional styles.csv)
+│   │   ├── chunking.py      # overlap chunking with LangChain splitter
+│   │   ├── index.py         # sentence-transformers + FAISS persist/load/search
+│   │   ├── service.py       # public facade + build/search CLI
+│   │   ├── __init__.py
+│   │   └── __main__.py      # python -m src.rag
 │   └── service.py       # predict() helper + command line
 ├── docs/
-│   ├── LEARNING_GUIDE.md   # Days 1-17 explained in plain English
+│   ├── LEARNING_GUIDE.md   # Days 1-18 explained in plain English
 │   ├── DAY14_INCREMENT.md  # Day 14: what was built and why
 │   ├── DAY15_INCREMENT.md  # Day 15: what was built and why
 │   ├── DAY16_INCREMENT.md  # Day 16: what was built and why
-│   └── DAY17_INCREMENT.md  # Day 17: what was built and why
+│   ├── DAY17_INCREMENT.md  # Day 17: what was built and why
+│   └── DAY18_INCREMENT.md  # Day 18: what was built and why
 ├── models/              # persisted pipeline + metrics (generated)
 ├── notebooks/
 │   ├── 01_eda_and_baseline.ipynb
@@ -159,12 +173,14 @@ retailmind-ai/
 │   ├── 11_day14_llm_assistant.ipynb       # Day 14: saved summaries, prompts and grounded chatbot
 │   ├── 12_day15_diffusion_marketing.ipynb # Day 15: prompt library, controls and seeded calls
 │   ├── 13_day16_variations_video.ipynb    # Day 16: img2img sweep, interpolation and curation
-│   └── 14_day17_voice_clip_search.ipynb   # Day 17: TTS replies and CLIP multimodal search
+│   ├── 14_day17_voice_clip_search.ipynb   # Day 17: TTS replies and CLIP multimodal search
+│   └── 15_day18_rag_knowledge_base.ipynb  # Day 18: chunking, embeddings and FAISS search
 ├── tests/
 │   ├── test_assistant.py # Day 14: offline tests with fake pipeline/LLM
 │   ├── test_creative.py  # Day 15: offline tests with fake diffusion pipeline/image
 │   ├── test_day16.py     # Day 16: offline tests with fake img2img pipeline and GIFs
-│   └── test_day17.py     # Day 17: offline tests with fake TTS/CLIP components
+│   ├── test_day17.py     # Day 17: offline tests with fake TTS/CLIP components
+│   └── test_day18.py     # Day 18: offline tests with fake embedder and FAISS
 ├── reports/             # data profile, CV pictures, Day 14 summaries, Day 15-17 generated assets
 ├── .env.example         # Day 14: API key variable names (no secrets)
 ├── requirements.txt
@@ -247,6 +263,11 @@ python -m src.assistant search "wireless headphones" --build
 
 # Day 17: speak a support answer (the first real call downloads SpeechT5)
 python -m src.assistant speak "How long does the battery last?" --product RM-AUDIO-01
+
+# Day 18: build and query the RAG knowledge base
+python -m src.rag build
+python -m src.rag search "How do I return an unused item?"
+python -m src.rag search "Which headphones have long battery life?" --top-k 3
 ```
 
 Run every command from the main project folder (the one that contains `src`).
@@ -268,6 +289,7 @@ Outputs:
 - `reports/marketing/` and `reports/marketing_assets.json` — Day 15 generated images and their prompt/seed manifest (created on a GPU run, gitignored)
 - `reports/variations/`, `reports/promos/`, `reports/variation_manifest.json` and `reports/campaign_set.json` — Day 16 variations, GIF clip and curated asset set (created on a GPU run, gitignored)
 - `reports/clip_index.json` and `reports/voice/*.wav` — Day 17 CLIP product embeddings and generated speech (created on a real model run, gitignored)
+- `reports/rag_index/` — Day 18 FAISS index, chunk metadata and embedding config (created by `python -m src.rag build`, gitignored)
 
 ---
 
@@ -851,7 +873,7 @@ bot.reset()
 python -m unittest discover -s tests
 ```
 
-The 56 tests use fake summarization, LLM/SDK, diffusion, img2img, TTS and CLIP objects, so they need no API key, GPU or network and cover chunking, theme grouping, prompt grounding, env-only keys, both provider call paths, history trimming, seeded image prompts, negative prompts, catalog init resolution, strength sweeps, GIF interpolation, curated manifests, WAV writing, text/image embeddings and all CLIs. The real Day 14 pipeline was also run over the bundled 30 reviews; its output is saved in `reports/review_summaries.json`. Transformers is pinned to `<5` because v5 removed the `summarization` pipeline, Anthropic to `<1` because v2 dropped the `temperature` argument, and diffusers to `<0.36` because newer versions require a Hugging Face Hub major version that conflicts with Transformers.
+The 65 tests use fake summarization, LLM/SDK, diffusion, img2img, TTS, CLIP and embedding objects, so they need no API key, GPU or network and cover chunking, theme grouping, prompt grounding, env-only keys, both provider call paths, history trimming, seeded image prompts, negative prompts, catalog init resolution, strength sweeps, GIF interpolation, curated manifests, WAV writing, text/image embeddings, FAISS build/search persistence and all CLIs. The real Day 14 pipeline was also run over the bundled 30 reviews; its output is saved in `reports/review_summaries.json`. Transformers is pinned to `<5` because v5 removed the `summarization` pipeline, Anthropic to `<1` because v2 dropped the `temperature` argument, and diffusers to `<0.36` because newer versions require a Hugging Face Hub major version that conflicts with Transformers.
 
 ---
 
@@ -947,9 +969,38 @@ python -m src.assistant speak "How long does the battery last?" --product RM-AUD
 
 The dry run and the 15 Day 17 offline tests work on any laptop. Real TTS and CLIP calls download Hugging Face models, and the Kaggle images are not bundled, so placeholder product cards are used until you add them.
 
+---
+
+## Day 18 — RAG foundations: vector knowledge base
+
+The full increment note is in [`docs/DAY18_INCREMENT.md`](docs/DAY18_INCREMENT.md), the plain-English chapter is in [`docs/LEARNING_GUIDE.md`](docs/LEARNING_GUIDE.md#4o-day-18-a-searchable-knowledge-base-for-grounded-answers), and the saved walkthrough is in [`notebooks/15_day18_rag_knowledge_base.ipynb`](notebooks/15_day18_rag_knowledge_base.ipynb).
+
+### What it does
+
+- **Corpus collection:** loads product catalog, store policies, and brand voice from `data/raw/product_catalog.json`; optionally includes Kaggle `styles.csv` rows when available.
+- **Chunking:** splits docs into overlapping chunks with LangChain `RecursiveCharacterTextSplitter` so retrieval returns coherent passages with context.
+- **Embeddings + FAISS:** embeds chunks with `sentence-transformers/all-MiniLM-L6-v2`, stores normalized vectors in FAISS, and persists `index.faiss`, `chunks.jsonl`, and `meta.json`.
+- **Semantic search CLI:** `python -m src.rag build` and `python -m src.rag search "..."` inspect top-k relevant chunks with source metadata.
+
+### The three teaching sessions
+
+1. **Corpus** — collect product metadata and policy/FAQ docs into one traceable document set.
+2. **Chunk + embed** — split with overlap and convert chunks to semantic vectors.
+3. **Vector DB + search** — store in FAISS, run top-k similarity search, and persist for the next RAG day.
+
+### Try it
+
+```bash
+python -m src.rag build
+python -m src.rag search "How do I return an unused item?"
+python -m src.rag search "Which headphones have long battery life?" --top-k 3
+```
+
+The 9 Day 18 offline tests use fake embeddings and need no model download or network. The first real build/search downloads the sentence-transformer model unless cached.
+
 ### Next iteration
 
-Phase 4 begins: build a **vector-DB knowledge base** for grounded retrieval. Neither that database nor its API is implemented yet.
+Build the **RAG assistant** that retrieves these chunks and generates grounded answers with citations. That assistant is not implemented yet.
 
 ---
 
@@ -983,12 +1034,13 @@ Phase 4 begins: build a **vector-DB knowledge base** for grounded retrieval. Nei
 - [x] **Day 15** — On-brand marketing imagery with Stable Diffusion; prompt library, fixed seeds and 9 offline tests
 - [x] **Day 16** — Img2img variations, strength × guidance sweep, GIF promo clip and curated campaign set; 13 offline tests
 - [x] **Day 17** — SpeechT5 voice replies and CLIP text/image/multimodal product search; 15 offline tests close the generation track
-- [ ] Phase 4 begins — vector-DB knowledge base for grounded retrieval; later: API layer, monitoring, deployment
+- [x] **Day 18** — RAG foundations: corpus chunking, sentence-transformer embeddings, FAISS vector store and semantic search; 9 offline tests
+- [ ] **Day 19** — RAG assistant that retrieves and generates grounded answers with citations; later: API layer, monitoring, deployment
 
 ---
 
 ## Tech stack
 
-`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` (Days 13-14, 17 TTS/CLIP) · `torch` · `openai` / `anthropic` (Day 14) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
+`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` (Days 13-14, 17 TTS/CLIP) · `torch` · `sentence-transformers` / `faiss-cpu` / `langchain` (Day 18) · `openai` / `anthropic` (Day 14) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
 
 Built as part of the **RetailMind AI** 35-day incremental project.

@@ -1,4 +1,4 @@
-# RetailMind learning guide: Days 1 to 17, from the beginning
+# RetailMind learning guide: Days 1 to 18, from the beginning
 
 This guide explains what the code does and **why**, in plain English. Read it with the code open next to it. Every "file" name below is in the `src/` folder.
 
@@ -466,6 +466,20 @@ For our CNN, Trouser, Bag, Sandal and Ankle boot are almost always right (96% to
 
 ---
 
+## 4o. Day 18: a searchable knowledge base for grounded answers
+
+**The new problem.** The assistant can answer from a small catalog, but real support also needs policies, FAQs, and lots of product metadata. If we stuff everything into a prompt, it gets noisy and expensive. Day 18 builds the retrieval layer first: store knowledge as vectors, then fetch only the most relevant chunks.
+
+**Session 1 — Corpus collection.** We gather product catalog entries, store policies, brand voice, and optional Kaggle `styles.csv` rows into one corpus. Every document keeps metadata like source file, product id, or policy id so a retrieved chunk can be traced back to where it came from.
+
+**Session 2 — Chunking and embeddings.** Long text is split into overlapping chunks with LangChain's text splitter. Overlap prevents important facts from being cut at a boundary. Each chunk is embedded with a sentence-transformer model, turning text meaning into a numeric vector.
+
+**Session 3 — Vector DB and semantic search.** We store vectors in FAISS and run top-k similarity search. A query like "How do I return an unused item?" should pull return-policy chunks even if the words are not an exact match. The index is saved to disk so Day 19 can retrieve from it before generating an answer.
+
+**Try it:** `python -m src.rag build` creates the local FAISS index, then `python -m src.rag search "How do I return an unused item?"` inspects top results. The 9 Day 18 tests use fake embeddings, so they run offline. Full write-up: `docs/DAY18_INCREMENT.md`.
+
+---
+
 ## 5. The model zoo: what each model is, in one or two lines
 
 First, two families of problem:
@@ -543,6 +557,10 @@ Notice: the **big** gain came from understanding the problem (use `balanced` so 
 | Embedding | a list of numbers that represents meaning in a comparable form |
 | Cosine similarity | a similarity score based on the angle between two vectors |
 | Multimodal search | searching with more than one kind of input, such as text plus an image |
+| RAG | retrieval-augmented generation: fetch relevant facts before generating an answer |
+| Chunk | a small piece of a document stored for retrieval |
+| Vector database | a store built to find vectors that are close in meaning |
+| FAISS | a fast library for similarity search over vectors |
 | Bagging / boosting | trees that vote together / trees that fix each other's mistakes |
 
 ---

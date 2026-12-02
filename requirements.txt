@@ -13,3 +13,8 @@ openai>=1.40,<3
 anthropic>=0.40,<1
 diffusers>=0.31,<0.36
 # Day 7 (YOLO detector) also needs: pip install ultralytics
+sentence-transformers>=3.0,<4
+faiss-cpu>=1.8
+langchain>=0.3,<1
+langchain-community>=0.3,<1
+langchain-text-splitters>=0.3,<1
