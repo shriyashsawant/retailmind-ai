@@ -3,6 +3,7 @@
 from .agent import RetailMindAgent
 from .chatbot import SupportChatbot, retrieve_context
 from .client import LLMClient, LLMConfigurationError, LLMError
+from .orchestrator import RetailMindOrchestrator
 from .prompts import build_chat_messages, build_system_prompt
 from .rag_chatbot import GroundedSupportChatbot
 from .service import answer, build_summaries, get_agent, get_chatbot, search_catalog, speak
@@ -13,6 +14,7 @@ from .tts import VoiceSynthesizer, synthesize_support_reply
 __all__ = [
     "GroundedSupportChatbot",
     "RetailMindAgent",
+    "RetailMindOrchestrator",
     "LLMClient",
     "LLMConfigurationError",
     "LLMError",

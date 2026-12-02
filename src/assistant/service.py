@@ -17,8 +17,8 @@ from ..config import (
     SEARCH_RESULT_LIMIT,
     SUMMARIES_PATH,
 )
-from .agent import RetailMindAgent
 from .client import LLMConfigurationError, LLMError
+from .orchestrator import RetailMindOrchestrator
 from .rag_chatbot import GroundedSupportChatbot
 from .summarizer import ReviewSummarizer, summarize_reviews
 from .tts import synthesize_support_reply
@@ -116,7 +116,7 @@ def get_chatbot(
 
 
 def get_agent(index_dir=RAG_INDEX_DIR, top_k=None, retail_data_path=None):
-    """Return the shared Day 21 tool-using agent."""
+    """Return the shared Day 22 supervisor workflow."""
     global _AGENT
     from ..config import ONLINE_RETAIL_FILE
 
@@ -125,13 +125,17 @@ def get_agent(index_dir=RAG_INDEX_DIR, top_k=None, retail_data_path=None):
     retail_data_path = str(retail_data_path or ONLINE_RETAIL_FILE)
     cache_key = (str(index_dir), int(top_k), retail_data_path)
     if _AGENT is None or getattr(_AGENT, "_cache_key", None) != cache_key:
-        _AGENT = RetailMindAgent(index_dir=index_dir, top_k=top_k, retail_data_path=retail_data_path)
+        _AGENT = RetailMindOrchestrator(
+            index_dir=index_dir,
+            top_k=top_k,
+            retail_data_path=retail_data_path,
+        )
         _AGENT._cache_key = cache_key
     return _AGENT
 
 
 def answer(question, product_id=None, chatbot=None, include_sources=False):
-    """Ask the Day 21 agent one question."""
+    """Ask the shared Day 22 support workflow one question."""
     bot = chatbot or get_agent()
     if hasattr(bot, "ask"):
         try:
@@ -204,7 +208,7 @@ def main(argv=None):
     summary_parser.add_argument("--output", default=str(SUMMARIES_PATH))
     summary_parser.add_argument("--model", help="Hugging Face summarization model")
 
-    ask_parser = subparsers.add_parser("ask", help="Ask one agent question (tools + RAG)")
+    ask_parser = subparsers.add_parser("ask", help="Ask the supervisor workflow (specialists + RAG)")
     ask_parser.add_argument("question")
     ask_parser.add_argument("--product", help="Optional product hint for compatibility")
     ask_parser.add_argument("--index-dir", default=str(RAG_INDEX_DIR))
@@ -215,7 +219,7 @@ def main(argv=None):
     ask_parser.add_argument("--rerank", action=argparse.BooleanOptionalAction, default=locked_rerank)
     ask_parser.add_argument("--show-sources", action="store_true")
 
-    chat_parser = subparsers.add_parser("chat", help="Start an interactive agent chat (tools + RAG)")
+    chat_parser = subparsers.add_parser("chat", help="Start an interactive supervisor workflow chat")
     chat_parser.add_argument("--product", help="Optional product hint for compatibility")
     chat_parser.add_argument("--index-dir", default=str(RAG_INDEX_DIR))
     chat_parser.add_argument("--top-k", type=int, default=locked_top_k)

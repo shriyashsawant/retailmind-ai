@@ -51,6 +51,8 @@ RetailMind AI is an incremental, end-to-end retail intelligence platform. Each d
 
 **Day 21 adds:** a LangChain agent with function-calling tools over Online Retail transactions. It can check order status by invoice, check inventory/product movement by stock code, and call the grounded RAG knowledge base for policy/product questions, so it can both act and answer.
 
+**Day 22 adds:** a LangGraph supervisor that plans a support workflow, hands off to order, inventory, and grounded support specialists, and combines their results. Specialists share the current request and their evidence through graph state; support citations are returned with `--show-sources`. See the [Day 22 increment notes](docs/DAY22_INCREMENT.md).
+
 ---
 
 ## Dataset
@@ -137,8 +139,9 @@ retailmind-ai/
 │   ├── train_day13.py   # Day 13: DistilBERT (frozen and fine-tuned) vs TF-IDF for sentiment, plus ticket routing
 │   ├── sentiment_service.py   # the text module: predict_sentiment() and route_ticket()
 │   ├── demand_service.py   # the demand module: forecast_next_day() (Day 9), forecast_weeks() (Day 10)
-│   ├── assistant/       # Days 14,17,19-21: assistant, voice, grounded RAG, tool agent
-│   │   ├── agent.py         # Day 21: LangChain agent with order/inventory/RAG tools
+│   ├── assistant/       # Days 14,17,19-22: assistant, voice, grounded RAG, agents
+│   │   ├── agent.py         # Day 21: LangChain tool-using retail agent
+│   │   ├── orchestrator.py  # Day 22: LangGraph supervisor and specialist workflow
 │   │   ├── chatbot.py       # legacy Day 14 token-overlap chatbot (kept for comparison)
 │   │   ├── client.py        # thin LangChain/Gemini client (env-only key)
 │   │   ├── data.py          # review and catalog loaders
@@ -1105,6 +1108,9 @@ python -m src.assistant ask "Can I return an unused item?" --retrieval vector --
 # Day 21 agent (order/inventory tools + RAG)
 python -m src.assistant ask "What is the status of invoice 536365?"
 python -m src.assistant ask "How many units moved for stock code 85123A?"
+
+# Day 22 supervisor routes a multi-part request across specialists
+python -m src.assistant ask "Check invoice 536365 and explain the return policy" --show-sources
 ```
 
 The first re-ranking call downloads the cross-encoder model if it is not cached. Full evaluation generates answers with the configured Gemini model and uses RAGAS as an LLM judge; scores and the selected serving configuration are saved in `reports/day20_evaluation.json`. The retrieval-only run still loads the cross-encoder, but makes no LLM or RAGAS calls.
@@ -1145,12 +1151,13 @@ The first re-ranking call downloads the cross-encoder model if it is not cached.
 - [x] **Day 19** — Grounded RAG assistant: retrieval over Day 18 FAISS store, context-only prompt, cited sources, and assistant replacement; 5 offline tests
 - [x] **Day 20 implementation** — Hybrid TF-IDF + FAISS retrieval, cross-encoder re-ranking, and an evaluation command that compares against Day 19 and records the winning configuration
 - [x] **Day 21** — LangChain tool-using agent for Online Retail order status and inventory lookups, connected to grounded RAG so it can answer and act
-- [ ] **Days 22–35** — Multi-agent orchestration, API layer, monitoring, deployment and remaining RetailMind increments
+- [x] **Day 22** — LangGraph supervisor routes support, order, and inventory work through specialists, shares request/result state, and combines grounded evidence
+- [ ] **Days 23–35** — API layer, monitoring, deployment and remaining RetailMind increments
 
 ---
 
 ## Tech stack
 
-`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` (Days 13-14, 17 TTS/CLIP) · `torch` · `sentence-transformers` / `faiss-cpu` / `langchain` / `ragas` (Days 18-20) · Gemini / LangGraph (Days 14,19-20) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
+`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` (Days 13-14, 17 TTS/CLIP) · `torch` · `sentence-transformers` / `faiss-cpu` / `langchain` / `ragas` (Days 18-20) · Gemini / LangGraph (Days 14,19-22) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
 
 Built as part of the **RetailMind AI** 35-day incremental project.
