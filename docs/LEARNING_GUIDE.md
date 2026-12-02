@@ -1,4 +1,4 @@
-# RetailMind learning guide: Days 1 to 18, from the beginning
+# RetailMind learning guide: Days 1 to 19, from the beginning
 
 This guide explains what the code does and **why**, in plain English. Read it with the code open next to it. Every "file" name below is in the `src/` folder.
 
@@ -480,6 +480,20 @@ For our CNN, Trouser, Bag, Sandal and Ankle boot are almost always right (96% to
 
 ---
 
+## 4p. Day 19: grounded RAG answers with sources
+
+**The new problem.** Day 18 can find relevant chunks, but staff and customers still need a clear answer. If we let the LLM answer freely, it may sound confident and still be wrong. Day 19 wires retrieval into generation and forces the answer to stay inside the retrieved evidence.
+
+**Session 1 — RAG chain.** A question retrieves top-k chunks from the Day 18 FAISS store. Those chunks are formatted into a context block with source labels and passed into a LangChain prompt.
+
+**Session 2 — Grounded prompt and citations.** The prompt tells the LLM: answer only from context, cite source labels, and never invent facts. The response includes the supporting passages so a human can verify it.
+
+**Session 3 — Hallucination checks and replacement.** We test normal questions and missing-context questions like "Do you sell spaceships?" The assistant should refuse to guess when evidence is missing. This grounded RAG chatbot replaces the Day 14 ungrounded assistant path in the main CLI/service.
+
+**Try it:** `python -m src.assistant ask "How do I return an unused item?" --show-sources`. The 5 Day 19 tests use fake embeddings and a recording LLM, so they run offline. Full write-up: `docs/DAY19_INCREMENT.md`.
+
+---
+
 ## 5. The model zoo: what each model is, in one or two lines
 
 First, two families of problem:
@@ -561,6 +575,9 @@ Notice: the **big** gain came from understanding the problem (use `balanced` so 
 | Chunk | a small piece of a document stored for retrieval |
 | Vector database | a store built to find vectors that are close in meaning |
 | FAISS | a fast library for similarity search over vectors |
+| Grounding | forcing an answer to use retrieved evidence instead of guessing |
+| Citation/source | the retrieved passage or document label that supports an answer |
+| Hallucination | when a model gives a confident but unsupported or false answer |
 | Bagging / boosting | trees that vote together / trees that fix each other's mistakes |
 
 ---

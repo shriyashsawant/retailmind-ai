@@ -52,7 +52,11 @@ def retrieve_context(question, documents, product_id=None, max_docs=3):
 
 
 class SupportChatbot:
-    """Conversational support agent grounded in product metadata and policies."""
+    """Legacy Day 14 token-overlap chatbot.
+
+    Day 19 replaces the production assistant path with the grounded RAG chatbot,
+    but this class is kept for comparison/tests and lightweight fallback.
+    """
 
     def __init__(self, llm=None, catalog=None, catalog_path=CATALOG_PATH, max_history=10):
         self.llm = llm or LLMClient()

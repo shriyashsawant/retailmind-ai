@@ -21,6 +21,8 @@ RetailMind AI is an incremental, end-to-end retail intelligence platform. Each d
 
 **Day 18 goal:** build a searchable knowledge base of products and policies via embeddings — semantic retrieval is the foundation for grounded, accurate assistant answers.
 
+**Day 19 goal:** answer customer and staff questions with retrieval-grounded RAG responses — grounding cuts hallucination and gives trustworthy, source-backed answers.
+
 ---
 
 ## What shipped in Day 1
@@ -40,6 +42,8 @@ RetailMind AI is an incremental, end-to-end retail intelligence platform. Each d
 **Day 17 adds:** SpeechT5 voice replies, a CLIP text/image catalog index, text/image/multimodal search, and voice/search commands in the assistant and catalog UX. It completes the generation track with no new package; earlier modules are unchanged.
 
 **Day 18 adds:** a RAG knowledge base that collects product/policy docs, chunks them with overlap, embeds them with sentence-transformers, and stores searchable vectors in FAISS. The index persists to disk for the next grounded RAG assistant increment.
+
+**Day 19 adds:** a grounded RAG assistant over the Day 18 FAISS store. It retrieves top-k chunks, prompts the LLM to answer only from that context, returns supporting passages/sources, and replaces the Day 14 ungrounded assistant path in `src/assistant` CLI/service.
 
 ---
 
@@ -71,6 +75,8 @@ Key data facts:
 **Day 17 data:** no new dataset. CLIP embeds the same `data/raw/product_catalog.json` text used by the assistant and the catalog images resolved by `data/catalog_init_index.json`; missing Kaggle images fall back to Day 16 placeholder cards. The generated index is `reports/clip_index.json`, and spoken answers are written to `reports/voice/`.
 
 **Day 18 data:** product metadata and policies come from `data/raw/product_catalog.json`; optional product metadata can also be loaded from Kaggle `data/fashion_product_images/styles.csv` when present. The persisted vector store is written to `reports/rag_index/` (gitignored).
+
+**Day 19 data:** uses the Day 18 FAISS store in `reports/rag_index/` as its retrieval source. No new dataset is required; answers must be grounded in retrieved product/policy chunks.
 
 ---
 
@@ -119,12 +125,13 @@ retailmind-ai/
 │   ├── train_day13.py   # Day 13: DistilBERT (frozen and fine-tuned) vs TF-IDF for sentiment, plus ticket routing
 │   ├── sentiment_service.py   # the text module: predict_sentiment() and route_ticket()
 │   ├── demand_service.py   # the demand module: forecast_next_day() (Day 9), forecast_weeks() (Day 10)
-│   ├── assistant/       # Days 14 and 17: assistant with spoken replies
+│   ├── assistant/       # Days 14, 17, 19: assistant, voice, grounded RAG QA
 │   │   ├── data.py          # review and catalog loaders
-│   │   ├── prompts.py       # on-brand, grounded prompt templates
+│   │   ├── prompts.py       # prompt templates
 │   │   ├── client.py        # thin OpenAI/Anthropic client (env-only key)
 │   │   ├── summarizer.py    # HF summarization pipeline → theme summaries
-│   │   ├── chatbot.py       # history + grounded retrieval + answers
+│   │   ├── chatbot.py       # legacy Day 14 token-overlap chatbot (kept for comparison)
+│   │   ├── rag_chatbot.py   # Day 19: grounded RAG assistant wrapper
 │   │   ├── tts.py           # Day 17: SpeechT5 voice synthesis + WAV writer
 │   │   ├── service.py       # facade + summaries/ask/chat/speak/search CLI
 │   │   └── __main__.py      # python -m src.assistant
@@ -143,10 +150,11 @@ retailmind-ai/
 │   │   ├── service.py       # public facade + build/search CLI
 │   │   ├── __init__.py
 │   │   └── __main__.py      # python -m src.multimodal
-│   ├── rag/             # Day 18: RAG knowledge base foundations
+│   ├── rag/             # Days 18-19: RAG knowledge base + grounded QA
 │   │   ├── corpus.py        # collect product/policy docs (+ optional styles.csv)
 │   │   ├── chunking.py      # overlap chunking with LangChain splitter
 │   │   ├── index.py         # sentence-transformers + FAISS persist/load/search
+│   │   ├── grounded.py      # Day 19: retrieve + grounded prompt + cited sources
 │   │   ├── service.py       # public facade + build/search CLI
 │   │   ├── __init__.py
 │   │   └── __main__.py      # python -m src.rag
@@ -157,7 +165,8 @@ retailmind-ai/
 │   ├── DAY15_INCREMENT.md  # Day 15: what was built and why
 │   ├── DAY16_INCREMENT.md  # Day 16: what was built and why
 │   ├── DAY17_INCREMENT.md  # Day 17: what was built and why
-│   └── DAY18_INCREMENT.md  # Day 18: what was built and why
+│   ├── DAY18_INCREMENT.md  # Day 18: what was built and why
+│   └── DAY19_INCREMENT.md  # Day 19: what was built and why
 ├── models/              # persisted pipeline + metrics (generated)
 ├── notebooks/
 │   ├── 01_eda_and_baseline.ipynb
@@ -174,13 +183,15 @@ retailmind-ai/
 │   ├── 12_day15_diffusion_marketing.ipynb # Day 15: prompt library, controls and seeded calls
 │   ├── 13_day16_variations_video.ipynb    # Day 16: img2img sweep, interpolation and curation
 │   ├── 14_day17_voice_clip_search.ipynb   # Day 17: TTS replies and CLIP multimodal search
-│   └── 15_day18_rag_knowledge_base.ipynb  # Day 18: chunking, embeddings and FAISS search
+│   ├── 15_day18_rag_knowledge_base.ipynb  # Day 18: chunking, embeddings and FAISS search
+│   └── 16_day19_rag_grounded_qa.ipynb     # Day 19: grounded RAG answers with sources
 ├── tests/
 │   ├── test_assistant.py # Day 14: offline tests with fake pipeline/LLM
 │   ├── test_creative.py  # Day 15: offline tests with fake diffusion pipeline/image
 │   ├── test_day16.py     # Day 16: offline tests with fake img2img pipeline and GIFs
 │   ├── test_day17.py     # Day 17: offline tests with fake TTS/CLIP components
-│   └── test_day18.py     # Day 18: offline tests with fake embedder and FAISS
+│   ├── test_day18.py     # Day 18: offline tests with fake embedder and FAISS
+│   └── test_day19.py     # Day 19: offline tests for grounded RAG QA and sources
 ├── reports/             # data profile, CV pictures, Day 14 summaries, Day 15-17 generated assets
 ├── .env.example         # Day 14: API key variable names (no secrets)
 ├── requirements.txt
@@ -232,7 +243,7 @@ python -m src.service path/to/customers.csv
 python -m src.assistant summaries
 
 # Day 14: ask the support bot (needs an API key in the environment)
-export OPENAI_API_KEY="..."          # or ANTHROPIC_API_KEY="..."
+export GOOGLE_API_KEY="..."
 python -m src.assistant ask "How long does the battery last?" --product RM-AUDIO-01
 python -m src.assistant chat
 
@@ -268,6 +279,10 @@ python -m src.assistant speak "How long does the battery last?" --product RM-AUD
 python -m src.rag build
 python -m src.rag search "How do I return an unused item?"
 python -m src.rag search "Which headphones have long battery life?" --top-k 3
+
+# Day 19: ask grounded questions with retrieved sources
+python -m src.assistant ask "How do I return an unused item?" --show-sources
+python -m src.assistant chat --show-sources
 ```
 
 Run every command from the main project folder (the one that contains `src`).
@@ -873,7 +888,7 @@ bot.reset()
 python -m unittest discover -s tests
 ```
 
-The 65 tests use fake summarization, LLM/SDK, diffusion, img2img, TTS, CLIP and embedding objects, so they need no API key, GPU or network and cover chunking, theme grouping, prompt grounding, env-only keys, both provider call paths, history trimming, seeded image prompts, negative prompts, catalog init resolution, strength sweeps, GIF interpolation, curated manifests, WAV writing, text/image embeddings, FAISS build/search persistence and all CLIs. The real Day 14 pipeline was also run over the bundled 30 reviews; its output is saved in `reports/review_summaries.json`. Transformers is pinned to `<5` because v5 removed the `summarization` pipeline, Anthropic to `<1` because v2 dropped the `temperature` argument, and diffusers to `<0.36` because newer versions require a Hugging Face Hub major version that conflicts with Transformers.
+The 70 tests use fake summarization, LLM/SDK, diffusion, img2img, TTS, CLIP, embedding and RAG objects, so they need no API key, GPU or network and cover chunking, theme grouping, prompt grounding, env-only keys, both provider call paths, history trimming, seeded image prompts, negative prompts, catalog init resolution, strength sweeps, GIF interpolation, curated manifests, WAV writing, text/image embeddings, FAISS build/search persistence, grounded RAG retrieval/source formatting and all CLIs. The real Day 14 pipeline was also run over the bundled 30 reviews; its output is saved in `reports/review_summaries.json`. Transformers is pinned to `<5` because v5 removed the `summarization` pipeline, Anthropic to `<1` because v2 dropped the `temperature` argument, and diffusers to `<0.36` because newer versions require a Hugging Face Hub major version that conflicts with Transformers.
 
 ---
 
@@ -998,9 +1013,38 @@ python -m src.rag search "Which headphones have long battery life?" --top-k 3
 
 The 9 Day 18 offline tests use fake embeddings and need no model download or network. The first real build/search downloads the sentence-transformer model unless cached.
 
+---
+
+## Day 19 — RAG pipeline: grounded Q&A
+
+The full increment note is in [`docs/DAY19_INCREMENT.md`](docs/DAY19_INCREMENT.md), the plain-English chapter is in [`docs/LEARNING_GUIDE.md`](docs/LEARNING_GUIDE.md#4p-day-19-grounded-rag-answers-with-sources), and the saved walkthrough is in [`notebooks/16_day19_rag_grounded_qa.ipynb`](notebooks/16_day19_rag_grounded_qa.ipynb).
+
+### What it does
+
+- **Retrieval over Day 18 store:** loads FAISS index chunks and retrieves top-k relevant passages for a customer/staff question.
+- **Grounded prompt:** instructs the LLM to answer only from retrieved context, cite source labels, and say when context is missing.
+- **Verifiable answers:** returns answer text plus supporting source passages/scores so staff can verify.
+- **Assistant replacement:** `src/assistant ask/chat` now uses the grounded RAG chatbot; the old Day 14 token-overlap chatbot is kept as legacy for comparison.
+
+### The three teaching sessions
+
+1. **RAG chain** — wire retrieval into a prompt + LLM generation flow.
+2. **Grounding/citations** — constrain answers to retrieved context and expose sources.
+3. **Hallucination checks** — test missing-context questions and verify answers against passages.
+
+### Try it
+
+```bash
+python -m src.rag build
+python -m src.assistant ask "How do I return an unused item?" --show-sources
+python -m src.assistant ask "Do you sell spaceships?" --show-sources
+```
+
+The 5 Day 19 offline tests use fake embeddings and a recording LLM, so they need no API key, model download, or network.
+
 ### Next iteration
 
-Build the **RAG assistant** that retrieves these chunks and generates grounded answers with citations. That assistant is not implemented yet.
+Raise RAG quality with **re-ranking, hybrid search, and measured evaluation**. Those improvements are not implemented yet.
 
 ---
 
@@ -1035,12 +1079,13 @@ Build the **RAG assistant** that retrieves these chunks and generates grounded a
 - [x] **Day 16** — Img2img variations, strength × guidance sweep, GIF promo clip and curated campaign set; 13 offline tests
 - [x] **Day 17** — SpeechT5 voice replies and CLIP text/image/multimodal product search; 15 offline tests close the generation track
 - [x] **Day 18** — RAG foundations: corpus chunking, sentence-transformer embeddings, FAISS vector store and semantic search; 9 offline tests
-- [ ] **Day 19** — RAG assistant that retrieves and generates grounded answers with citations; later: API layer, monitoring, deployment
+- [x] **Day 19** — Grounded RAG assistant: retrieval over Day 18 FAISS store, context-only prompt, cited sources, and assistant replacement; 5 offline tests
+- [ ] **Day 20** — RAG quality: re-ranking, hybrid search and measured evaluation; later: API layer, monitoring, deployment
 
 ---
 
 ## Tech stack
 
-`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` (Days 13-14, 17 TTS/CLIP) · `torch` · `sentence-transformers` / `faiss-cpu` / `langchain` (Day 18) · `openai` / `anthropic` (Day 14) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
+`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` (Days 13-14, 17 TTS/CLIP) · `torch` · `sentence-transformers` / `faiss-cpu` / `langchain` (Day 18) · `google-genai` / LangChain+LangGraph Gemini (Days 14,19) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
 
 Built as part of the **RetailMind AI** 35-day incremental project.

@@ -6,12 +6,14 @@ from pathlib import Path
 from ..config import (
     CATALOG_PATH,
     CLIP_INDEX_PATH,
+    RAG_INDEX_DIR,
+    RAG_TOP_K,
     REVIEW_DATA_PATH,
     SEARCH_RESULT_LIMIT,
     SUMMARIES_PATH,
 )
-from .chatbot import SupportChatbot
 from .client import LLMConfigurationError, LLMError
+from .rag_chatbot import GroundedSupportChatbot
 from .summarizer import ReviewSummarizer, summarize_reviews
 from .tts import synthesize_support_reply
 
@@ -47,17 +49,23 @@ def build_summaries(
 _CHATBOT = None
 
 
-def get_chatbot(catalog_path=CATALOG_PATH):
-    """Return the shared support bot so a CLI session keeps its history."""
+def get_chatbot(catalog_path=CATALOG_PATH, index_dir=RAG_INDEX_DIR, top_k=RAG_TOP_K):
+    """Return the shared grounded support bot so a CLI session keeps history."""
     global _CHATBOT
-    if _CHATBOT is None or _CHATBOT.catalog_path != Path(catalog_path):
-        _CHATBOT = SupportChatbot(catalog_path=catalog_path)
+    cache_key = (str(catalog_path), str(index_dir), int(top_k))
+    current_key = getattr(_CHATBOT, "_cache_key", None)
+    if _CHATBOT is None or current_key != cache_key:
+        _CHATBOT = GroundedSupportChatbot(
+            catalog_path=catalog_path, index_dir=index_dir, top_k=top_k
+        )
+        _CHATBOT._cache_key = cache_key
     return _CHATBOT
 
 
-def answer(question, product_id=None, chatbot=None):
-    """Ask the support assistant one question."""
-    return (chatbot or get_chatbot()).ask(question, product_id=product_id)
+def answer(question, product_id=None, chatbot=None, include_sources=False):
+    """Ask the grounded support assistant one question."""
+    bot = chatbot or get_chatbot()
+    return bot.ask(question, product_id=product_id, include_sources=include_sources)
 
 
 def speak(
@@ -70,6 +78,8 @@ def speak(
 ):
     """Answer a support question and optionally speak the reply aloud."""
     reply = answer(question, product_id=product_id, chatbot=chatbot)
+    if isinstance(reply, dict):
+        reply = reply.get("answer", "")
     artifact = {
         "question": question,
         "product_id": product_id,
@@ -117,12 +127,18 @@ def main(argv=None):
     summary_parser.add_argument("--output", default=str(SUMMARIES_PATH))
     summary_parser.add_argument("--model", help="Hugging Face summarization model")
 
-    ask_parser = subparsers.add_parser("ask", help="Ask one support question")
+    ask_parser = subparsers.add_parser("ask", help="Ask one grounded support question")
     ask_parser.add_argument("question")
-    ask_parser.add_argument("--product", help="Ground the answer in one product")
+    ask_parser.add_argument("--product", help="Optional product hint for compatibility")
+    ask_parser.add_argument("--index-dir", default=str(RAG_INDEX_DIR))
+    ask_parser.add_argument("--top-k", type=int, default=RAG_TOP_K)
+    ask_parser.add_argument("--show-sources", action="store_true")
 
-    chat_parser = subparsers.add_parser("chat", help="Start an interactive support chat")
-    chat_parser.add_argument("--product", help="Ground the chat in one product")
+    chat_parser = subparsers.add_parser("chat", help="Start an interactive grounded support chat")
+    chat_parser.add_argument("--product", help="Optional product hint for compatibility")
+    chat_parser.add_argument("--index-dir", default=str(RAG_INDEX_DIR))
+    chat_parser.add_argument("--top-k", type=int, default=RAG_TOP_K)
+    chat_parser.add_argument("--show-sources", action="store_true")
 
     speak_parser = subparsers.add_parser("speak", help="Speak a support answer aloud")
     speak_parser.add_argument("question")
@@ -202,20 +218,36 @@ def main(argv=None):
         return 0
 
     try:
-        chatbot = get_chatbot()
-    except (LLMConfigurationError, OSError) as exc:
+        chatbot = get_chatbot(index_dir=getattr(args, "index_dir", RAG_INDEX_DIR), top_k=getattr(args, "top_k", RAG_TOP_K))
+    except (LLMConfigurationError, OSError, FileNotFoundError, ValueError) as exc:
         print(f"Could not start the support bot: {exc}")
         return 1
 
     if args.command == "ask":
         try:
-            print(chatbot.ask(args.question, product_id=args.product))
-        except (LLMError, LLMConfigurationError, ValueError) as exc:
+            try:
+                result = chatbot.ask(
+                    args.question,
+                    product_id=args.product,
+                    include_sources=args.show_sources,
+                )
+            except TypeError:
+                result = chatbot.ask(args.question, product_id=args.product)
+        except (LLMError, LLMConfigurationError, ValueError, FileNotFoundError) as exc:
             print(f"Could not answer: {exc}")
             return 1
+        if args.show_sources and isinstance(result, dict):
+            print(result.get("answer", ""))
+            print("\nSources:")
+            for source in result.get("sources", []):
+                print(
+                    f"- [{source.get('rank')}] {source.get('title')} ({source.get('doc_id')}) score={source.get('score', 0):.4f}"
+                )
+        else:
+            print(result["answer"] if isinstance(result, dict) else result)
         return 0
 
-    print("RetailMind support chat. Type 'quit' or 'exit' to leave.")
+    print("RetailMind grounded support chat. Type 'quit' or 'exit' to leave.")
     while True:
         try:
             question = input("You: ").strip()
@@ -227,8 +259,23 @@ def main(argv=None):
         if not question:
             continue
         try:
-            print(f"\nAssistant: {chatbot.ask(question, product_id=args.product)}\n")
-        except (LLMError, LLMConfigurationError, ValueError) as exc:
+            try:
+                result = chatbot.ask(
+                    question, product_id=args.product, include_sources=args.show_sources
+                )
+            except TypeError:
+                result = chatbot.ask(question, product_id=args.product)
+            if args.show_sources and isinstance(result, dict):
+                print(f"\nAssistant: {result.get('answer', '')}")
+                for source in result.get("sources", []):
+                    print(
+                        f"  [{source.get('rank')}] {source.get('title')} ({source.get('doc_id')}) score={source.get('score', 0):.4f}"
+                    )
+                print()
+            else:
+                text_out = result["answer"] if isinstance(result, dict) else result
+                print(f"\nAssistant: {text_out}\n")
+        except (LLMError, LLMConfigurationError, ValueError, FileNotFoundError) as exc:
             print(f"Error: {exc}")
             break
     return 0

@@ -16,7 +16,6 @@ from src.assistant import (
     build_summaries,
     build_system_prompt,
     chunk_texts,
-    detect_provider,
     retrieve_context,
     summarize_reviews,
 )
@@ -82,29 +81,13 @@ class PromptTests(unittest.TestCase):
 class LLMClientTests(unittest.TestCase):
     def test_key_comes_from_environment_and_is_hidden(self):
         def transport(messages, model, max_tokens, temperature):
-            self.assertEqual(model, "gpt-4o-mini")
+            self.assertEqual(model, "gemini-2.0-flash")
             self.assertEqual(messages[0]["content"], "Hello")
             return "Hi there"
 
-        client = LLMClient(
-            environ={"OPENAI_API_KEY": "sk-secret-value"}, transport=transport
-        )
-        self.assertEqual(client.provider, "openai")
-        self.assertNotIn("sk-secret-value", repr(client))
+        client = LLMClient(environ={"GOOGLE_API_KEY": "secret-value"}, transport=transport)
+        self.assertNotIn("secret-value", repr(client))
         self.assertEqual(client.chat([{"role": "user", "content": "Hello"}]), "Hi there")
-
-    def test_provider_detection(self):
-        self.assertEqual(
-            detect_provider({"ANTHROPIC_API_KEY": "test-key"}), "anthropic"
-        )
-        self.assertEqual(
-            detect_provider(
-                {"RETAILMIND_LLM_PROVIDER": "openai", "OPENAI_API_KEY": "test-key"}
-            ),
-            "openai",
-        )
-        with self.assertRaises(LLMConfigurationError):
-            detect_provider({})
 
     def test_missing_key_raises_configuration_error(self):
         with self.assertRaises(LLMConfigurationError):
@@ -112,55 +95,11 @@ class LLMClientTests(unittest.TestCase):
 
     def test_explicit_model_overrides_default(self):
         client = LLMClient(
-            environ={"ANTHROPIC_API_KEY": "test-key"},
-            model="custom-model",
+            environ={"GOOGLE_API_KEY": "test-key"},
+            model="gemini-custom",
             transport=lambda **kwargs: "ok",
         )
-        self.assertEqual(client.model, "custom-model")
-
-    def test_openai_sdk_call_path(self):
-        class FakeOpenAI:
-            def __init__(self):
-                self.chat = SimpleNamespace(completions=self)
-
-            def create(self, **kwargs):
-                self.kwargs = kwargs
-                return SimpleNamespace(
-                    choices=[
-                        SimpleNamespace(message=SimpleNamespace(content="sdk answer"))
-                    ]
-                )
-
-        client = LLMClient(environ={"OPENAI_API_KEY": "test-key"})
-        fake_sdk = FakeOpenAI()
-        client._sdk_client = fake_sdk
-        messages = [{"role": "user", "content": "Hello"}]
-        self.assertEqual(client.chat(messages), "sdk answer")
-        self.assertEqual(fake_sdk.kwargs["messages"], messages)
-        self.assertEqual(fake_sdk.kwargs["model"], "gpt-4o-mini")
-
-    def test_anthropic_sdk_call_path_separates_system(self):
-        class FakeAnthropic:
-            def __init__(self):
-                self.messages = self
-
-            def create(self, **kwargs):
-                self.kwargs = kwargs
-                return SimpleNamespace(
-                    content=[SimpleNamespace(type="text", text="anthropic answer")]
-                )
-
-        client = LLMClient(environ={"ANTHROPIC_API_KEY": "test-key"})
-        fake_sdk = FakeAnthropic()
-        client._sdk_client = fake_sdk
-        messages = [
-            {"role": "system", "content": "SYSTEM"},
-            {"role": "user", "content": "Hello"},
-        ]
-        self.assertEqual(client.chat(messages), "anthropic answer")
-        self.assertEqual(fake_sdk.kwargs["system"], "SYSTEM")
-        self.assertEqual(fake_sdk.kwargs["messages"], [messages[1]])
-        self.assertIn("temperature", fake_sdk.kwargs)
+        self.assertEqual(client.model, "gemini-custom")
 
 
 class SummarizerTests(unittest.TestCase):

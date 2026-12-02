@@ -60,10 +60,9 @@ SUMMARY_MODEL = "sshleifer/distilbart-cnn-12-6"
 SUMMARY_MAX_WORDS = 180
 SUMMARY_MAX_LENGTH = 64
 SUMMARY_MIN_LENGTH = 12
-LLM_PROVIDER_ENV = "RETAILMIND_LLM_PROVIDER"
+LLM_MODEL = "gemini-2.0-flash"
 LLM_MODEL_ENV = "RETAILMIND_LLM_MODEL"
-LLM_API_KEY_ENV = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
-DEFAULT_LLM_MODELS = {"openai": "gpt-4o-mini", "anthropic": "claude-3-5-haiku-20241022"}
+LLM_API_KEY_ENV = "GOOGLE_API_KEY"
 
 # --- Day 15: diffusion marketing imagery ---
 MARKETING_MODEL = "runwayml/stable-diffusion-v1-5"
