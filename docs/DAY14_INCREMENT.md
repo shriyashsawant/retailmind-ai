@@ -2,7 +2,7 @@
 
 ## What was added
 - `src/assistant/summarizer.py`: groups `amazon_polarity`-style reviews by product and sentiment, packs them into chunks of at most 180 words, and runs the Hugging Face `pipeline("summarization", model="sshleifer/distilbart-cnn-12-6")` (`max_length=64`, `min_length=12`, `do_sample=False`). Chunk summaries are joined into two themes per product: **What customers like** and **Common complaints**, each with a review count.
-- `src/assistant/client.py`: one thin `LLMClient` for OpenAI **or** Anthropic. The provider and API key come only from the environment (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `RETAILMIND_LLM_PROVIDER`, `RETAILMIND_LLM_MODEL`); no key is written to the repo and `repr(client)` masks it. A transport can be injected for tests.
+- `src/assistant/client.py`: one thin Gemini `LLMClient` built with LangChain. The API key comes only from the environment (`GOOGLE_API_KEY` or `GEMINI_API_KEY`); no key is written to the repo and `repr(client)` masks it. A transport can be injected for tests.
 - `src/assistant/prompts.py`: the system prompt fixes the brand voice and grounding rules — answer only from the supplied product/policy text, never invent details, use a fixed fallback line when information is missing, and offer a human specialist for account, damage and warranty issues.
 - `src/assistant/chatbot.py`: picks up to three catalog snippets by simple word overlap, wraps them in the system prompt, keeps the last 10 conversation turns, and stores both the user and assistant turn after every answer. `reset()` clears the conversation.
 - `src/assistant/service.py` and `src/assistant/__main__.py`: the first assistant module, exposed as `python -m src.assistant summaries`, `ask` and `chat`, plus the Python API `summarize_reviews()` and `answer()`.
@@ -19,7 +19,7 @@
 ## What happened in this increment
 1. Reviews were loaded and grouped by product and sentiment. Because the summarization model has a limited input window, each group was split into ≤180-word chunks.
 2. Every chunk was condensed by the HF pipeline; the resulting sentences were joined into a theme summary with counts. All three products were written to `reports/review_summaries.json`.
-3. The LLM API was put behind a single client that reads credentials from the environment and supports both common providers, so switching provider does not touch the chatbot.
+3. The Gemini API was put behind a single client, so the chatbot does not need to know how the API call works.
 4. Prompt templates were added so answers stay on brand and are grounded in the catalog. Unknown questions get the fallback answer instead of a made-up one.
 5. The chatbot was given conversation history and a CLI. Tests were added so the whole flow can be checked without an API key or network.
 
@@ -45,14 +45,14 @@ Instead of reading dozens of reviews by hand, a product team gets the main prais
 1. **The chatbot needs an LLM API key** in the environment; no key is stored in the repo. Summaries do not need one.
 2. **Retrieval is simple word overlap**, not embeddings or a vector database. With a much larger catalog, a real retriever would be the next improvement.
 3. **The review sample is small** (30 curated rows in the `amazon_polarity` schema). To use the full public dataset, keep `text`, `label` and `product_id` in the CSV; the first HF download is about 117 MB.
-4. **Version pins matter:** Transformers is pinned to `<5` because v5 removed the `summarization` pipeline, and Anthropic to `<1` because v2 dropped the `temperature` argument.
+4. **Version pins matter:** Transformers is pinned to `<5` because v5 removed the `summarization` pipeline.
 5. **Summaries are generated, not audited.** They can compress or merge claims, so a human should check them before publishing to customers.
 6. Next increment (Day 15: on-brand marketing imagery with Stable Diffusion) will use the same catalog and brand voice.
 
 ## Run it
 ```bash
 python -m src.assistant summaries
-export OPENAI_API_KEY="..."   # or ANTHROPIC_API_KEY
+export GOOGLE_API_KEY="..."
 python -m src.assistant ask "How long does the battery last?" --product RM-AUDIO-01
 python -m src.assistant chat
 python -m unittest discover -s tests

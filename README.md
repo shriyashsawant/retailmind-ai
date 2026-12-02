@@ -204,7 +204,9 @@ retailmind-ai/
 │   ├── 13_day16_variations_video.ipynb    # Day 16: img2img sweep, interpolation and curation
 │   ├── 14_day17_voice_clip_search.ipynb   # Day 17: TTS replies and CLIP multimodal search
 │   ├── 15_day18_rag_knowledge_base.ipynb  # Day 18: chunking, embeddings and FAISS search
-│   └── 16_day19_rag_grounded_qa.ipynb     # Day 19: grounded RAG answers with sources
+│   ├── 16_day19_rag_grounded_qa.ipynb     # Day 19: grounded RAG answers with sources
+│   ├── 17_day20_advanced_rag.ipynb        # Day 20: hybrid retrieval and evaluation
+│   └── 18_day21_agents_tools.ipynb        # Day 21: agents and tools
 ├── tests/
 │   ├── test_assistant.py # Day 14: offline tests with fake pipeline/LLM
 │   ├── test_creative.py  # Day 15: offline tests with fake diffusion pipeline/image
@@ -853,7 +855,7 @@ The full increment note is in [`docs/DAY14_INCREMENT.md`](docs/DAY14_INCREMENT.m
 
 1. **Reviews came in:** 30 `amazon_polarity`-style reviews (10 per product, 6 positive and 4 negative each) were loaded alongside metadata for 3 products and 4 store policies.
 2. **Summaries were built:** each product's positive and negative reviews were chunked and condensed by the HF pipeline into two themes with review counts, then saved to `reports/review_summaries.json`.
-3. **The LLM API was wired in:** a thin client resolves the provider and key from environment variables, so no secret lives in the repo, and both OpenAI and Anthropic calls go through the same `chat()` method.
+3. **The Gemini API was wired in:** a thin LangChain client reads the key from the environment, so no secret lives in the repo.
 4. **The chatbot was grounded:** on-brand prompt templates wrap the selected product/policy snippets, the last 10 turns provide continuity, and unknown information triggers the fallback answer instead of a guess.
 5. **The first assistant module was exposed:** `src.assistant` plus a CLI for `summaries`, `ask` and `chat`, backed by offline tests. The Day 1–13 churn, CV and text modules were left untouched.
 
@@ -877,14 +879,14 @@ RetailMind Studio Wireless Headphones (RM-AUDIO-01)
 | --- | --- |
 | `src/assistant/data.py` | Load reviews/catalog; flatten catalog into searchable snippets |
 | `src/assistant/prompts.py` | System template, fallback line, history-aware message builder |
-| `src/assistant/client.py` | Thin OpenAI/Anthropic client; env-only key; injectable transport |
+| `src/assistant/client.py` | Thin LangChain/Gemini client; env-only key; injectable transport |
 | `src/assistant/summarizer.py` | Chunking + HF summarization pipeline + product theme summaries |
 | `src/assistant/chatbot.py` | Context retrieval, conversation history, grounded answers |
 | `src/assistant/service.py` | `build_summaries()` / `answer()` facade and CLI |
 
 ### LLM API setup
 
-The key is **never hard-coded**. The client reads `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` from the environment; `RETAILMIND_LLM_PROVIDER` forces one (`openai` or `anthropic`) and `RETAILMIND_LLM_MODEL` overrides the default model (`gpt-4o-mini` / `claude-3-5-haiku-20241022`). Copy `.env.example` to `.env` for reference and export the variables in your shell — `.env` is gitignored. `repr(client)` masks the key.
+The key is **never hard-coded**. The client reads `GOOGLE_API_KEY` or `GEMINI_API_KEY` from the environment, and `RETAILMIND_LLM_MODEL` can change the Gemini model. Copy `.env.example` to `.env` — `.env` is gitignored. `repr(client)` masks the key.
 
 ```python
 from src.assistant import ReviewSummarizer, SupportChatbot, summarize_reviews
@@ -905,7 +907,7 @@ bot.reset()
 ### Try it out
 
 1. `python -m src.assistant summaries` — no API key needed; the first run downloads the model, and the JSON lands in `reports/`.
-2. `export OPENAI_API_KEY="..."` (or `ANTHROPIC_API_KEY`) then `python -m src.assistant ask "How long does the battery last?" --product RM-AUDIO-01` — the answer should cite the 40-hour battery from the catalog.
+2. `export GOOGLE_API_KEY="..."` then `python -m src.assistant ask "How long does the battery last?" --product RM-AUDIO-01` — the answer should cite the 40-hour battery from the catalog.
 3. `python -m src.assistant chat` — ask a follow-up such as "And what is the return window?" to see the bot use earlier turns; type `quit` to leave.
 4. Ask something outside the catalog, for example "Do you sell drones?" — the bot should use the fallback line instead of inventing an answer.
 
@@ -915,7 +917,7 @@ bot.reset()
 python -m unittest discover -s tests
 ```
 
-The 70 tests use fake summarization, LLM/SDK, diffusion, img2img, TTS, CLIP, embedding and RAG objects, so they need no API key, GPU or network and cover chunking, theme grouping, prompt grounding, env-only keys, both provider call paths, history trimming, seeded image prompts, negative prompts, catalog init resolution, strength sweeps, GIF interpolation, curated manifests, WAV writing, text/image embeddings, FAISS build/search persistence, grounded RAG retrieval/source formatting and all CLIs. The real Day 14 pipeline was also run over the bundled 30 reviews; its output is saved in `reports/review_summaries.json`. Transformers is pinned to `<5` because v5 removed the `summarization` pipeline, Anthropic to `<1` because v2 dropped the `temperature` argument, and diffusers to `<0.36` because newer versions require a Hugging Face Hub major version that conflicts with Transformers.
+The 82 tests use fake summarization, LLM, diffusion, img2img, TTS, CLIP, embedding and RAG objects, so they need no API key, GPU or network. They cover the main data loading, model, retrieval, assistant, tool and CLI paths. The real Day 14 pipeline was also run over the bundled 30 reviews; its output is saved in `reports/review_summaries.json`. Transformers is pinned to `<5` because v5 removed the `summarization` pipeline, and diffusers is pinned below `0.36` for compatibility with the Hugging Face Hub version.
 
 ---
 
@@ -1077,7 +1079,7 @@ Day 20 extends this flow with hybrid retrieval, cross-encoder re-ranking, and a 
 
 ## Day 20 — RAG quality: hybrid retrieval and re-ranking
 
-The full increment note is in [`docs/DAY20_INCREMENT.md`](docs/DAY20_INCREMENT.md), and the repeatable benchmark is in [`data/rag_evaluation.json`](data/rag_evaluation.json).
+The full increment note is in [`docs/DAY20_INCREMENT.md`](docs/DAY20_INCREMENT.md), the beginner walkthrough is in [`notebooks/17_day20_advanced_rag.ipynb`](notebooks/17_day20_advanced_rag.ipynb), and the repeatable benchmark is in [`data/rag_evaluation.json`](data/rag_evaluation.json).
 
 ### What it does
 

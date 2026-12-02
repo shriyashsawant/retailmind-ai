@@ -1,4 +1,4 @@
-# RetailMind learning guide: Days 1 to 19, from the beginning
+# RetailMind learning guide: Days 1 to 21, from the beginning
 
 This guide explains what the code does and **why**, in plain English. Read it with the code open next to it. Every "file" name below is in the `src/` folder.
 
@@ -418,7 +418,7 @@ For our CNN, Trouser, Bag, Sandal and Ankle boot are almost always right (96% to
 
 **Chatbot: answer only from what we know.** An LLM can write fluent nonsense. In customer support a confident lie is worse than "I don't know". So the system prompt carries the rule *answer only from the approved product and policy information*, and tells the model to hand off to a specialist when the answer is missing. We also pass only the catalog lines that match the product and the words in the question (**retrieval**), plus the last ten turns of the conversation, so the prompt stays small and "and the returns policy?" still makes sense.
 
-**Keys and cost.** The `LLMClient` reads `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` from the environment (copy `.env.example`); no key is written in code or logs. A key is only needed for the live chat. The summaries and the whole 19-test suite run offline with a fake LLM, so you can learn the pattern without spending money.
+**Keys and cost.** The `LLMClient` reads `GOOGLE_API_KEY` or `GEMINI_API_KEY` from the environment (copy `.env.example`); no key is written in code or logs. A key is only needed for live Gemini answers. The summaries and offline tests use fake objects, so you can learn the pattern without spending money.
 
 **Try it:** `python -m src.assistant summaries`, then `python -m src.assistant ask "What do owners complain about?" --product RM-AUDIO-01`. Open `notebooks/11_day14_llm_assistant.ipynb` for the saved outputs. Full write-up: `docs/DAY14_INCREMENT.md`.
 
@@ -508,6 +508,28 @@ For our CNN, Trouser, Bag, Sandal and Ankle boot are almost always right (96% to
 
 ---
 
+## 4r. Day 21: an agent that can use tools
+
+**The new problem.** A support chatbot can explain a return policy, but it cannot look up a real order or check a product code. Day 21 gives the assistant a few small tools that it can call when the question needs an action.
+
+**Session 1 — Tools.** A tool is an ordinary Python function with a clear name and description. `check_order_status` looks up an invoice number. `check_inventory` looks up a stock code. The tools read the Online Retail CSV and return a short answer. If nothing matches, they say so instead of making up a result.
+
+**Session 2 — The agent.** An agent is a program that decides which tool to use. LangChain sends the user's question to Gemini. Gemini chooses a tool and fills in its argument, such as `536365` for an invoice or `85123A` for a stock code. The program runs the function and sends the result back to Gemini for a final answer.
+
+**Session 3 — Tools plus RAG.** The agent also has a `search_knowledge_base` tool. It uses the Day 18–20 RAG system for product and policy questions. This means one assistant can both answer a policy question and take an order or inventory action.
+
+**Try it:**
+
+```bash
+python -m src.assistant ask "What is the status of invoice 536365?"
+python -m src.assistant ask "How many units moved for stock code 85123A?"
+python -m src.assistant ask "Check invoice 536365 and tell me the return policy?"
+```
+
+The bundled CSV is only a small teaching sample. Replace it with the full Online Retail II file when you want more transactions. Live agent answers need `GOOGLE_API_KEY`; the tool functions and all tests can run without a live API. Full write-up: `docs/DAY21_INCREMENT.md`.
+
+---
+
 ## 5. The model zoo: what each model is, in one or two lines
 
 First, two families of problem:
@@ -593,6 +615,11 @@ Notice: the **big** gain came from understanding the problem (use `balanced` so 
 | Citation/source | the retrieved passage or document label that supports an answer |
 | Hallucination | when a model gives a confident but unsupported or false answer |
 | Bagging / boosting | trees that vote together / trees that fix each other's mistakes |
+| Tool | an ordinary function an agent is allowed to call |
+| Agent | a program that chooses a tool and uses its result to answer |
+| Function calling | the model fills in a function's arguments, then the program runs it |
+| Cross-encoder | a model that reads a question and passage together to score their match |
+| RAGAS | checks for whether a RAG answer uses its evidence and answers the question |
 
 ---
 

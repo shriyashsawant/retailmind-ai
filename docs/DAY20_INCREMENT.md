@@ -47,4 +47,4 @@ The report selects the higher-scoring configuration using the mean of Recall@k, 
 - TF-IDF scores and vector similarity scores are retained for inspection; RRF combines ranks rather than treating these differently scaled scores as interchangeable.
 - A cross-encoder improves candidate ordering only when a relevant chunk is present in the candidate pool.
 - RAGAS values depend on the configured evaluator model. Re-run with the same model and dataset when comparing changes.
-- Day 20 records an evaluation harness and defaults; it does not claim an observed score until `python -m src.rag evaluate` has been run against a built index.
+- A retrieval-only run was recorded in `reports/day20_evaluation.json`: both configurations reached Recall@4 `1.000` and MRR@4 `1.000`. RAGAS answer scores still need a valid Gemini key and a full evaluation run.
