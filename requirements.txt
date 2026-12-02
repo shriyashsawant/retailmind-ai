@@ -20,3 +20,5 @@ langchain-community>=0.3,<1
 langchain-text-splitters>=0.3,<1
 langchain-google-genai>=4.0.0
 langgraph>=1.2
+# Day 20 RAG faithfulness and answer-relevancy evaluation
+ragas>=0.4,<0.5

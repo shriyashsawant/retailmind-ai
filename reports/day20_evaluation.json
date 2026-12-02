@@ -1,0 +1,528 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-02T19:12:48+00:00",
+  "dataset_path": "data/rag_evaluation.json",
+  "dataset_size": 6,
+  "evaluation": "retrieval-only (Recall@k + MRR@k)",
+  "configurations": [
+    {
+      "name": "day19_vector_baseline",
+      "retrieval_mode": "vector",
+      "rerank": false,
+      "top_k": 4,
+      "candidate_k": 4,
+      "retrieval_metrics": {
+        "recall_at_4": 1.0,
+        "mrr_at_4": 1.0
+      },
+      "answer_quality": null,
+      "per_question": [
+        {
+          "question": "Can I return something I bought if it is still unused?",
+          "relevant_doc_ids": [
+            "policy-returns"
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "doc_id": "policy-returns",
+              "score": 0.6489973664283752,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 2,
+              "doc_id": "policy-warranty",
+              "score": 0.18982481956481934,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 3,
+              "doc_id": "product-RM-FIT-03",
+              "score": 0.14762821793556213,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 4,
+              "doc_id": "product-RM-AUDIO-01",
+              "score": 0.12758904695510864,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            }
+          ]
+        },
+        {
+          "question": "How much does express delivery cost, and when should it arrive?",
+          "relevant_doc_ids": [
+            "policy-shipping"
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "doc_id": "policy-shipping",
+              "score": 0.770560622215271,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 2,
+              "doc_id": "product-RM-HOME-02",
+              "score": 0.2742706835269928,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 3,
+              "doc_id": "product-RM-AUDIO-01",
+              "score": 0.26227179169654846,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 4,
+              "doc_id": "policy-support",
+              "score": 0.25819915533065796,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            }
+          ]
+        },
+        {
+          "question": "What does the electronics guarantee cover, and what is excluded?",
+          "relevant_doc_ids": [
+            "policy-warranty"
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "doc_id": "policy-warranty",
+              "score": 0.5079765319824219,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 2,
+              "doc_id": "product-RM-AUDIO-01",
+              "score": 0.28849032521247864,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 3,
+              "doc_id": "product-RM-FIT-03",
+              "score": 0.1859823763370514,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 4,
+              "doc_id": "brand-voice",
+              "score": 0.16438348591327667,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            }
+          ]
+        },
+        {
+          "question": "Which headphones can stay powered for 40 hours and pair with multiple devices?",
+          "relevant_doc_ids": [
+            "product-RM-AUDIO-01"
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "doc_id": "product-RM-AUDIO-01",
+              "score": 0.5318944454193115,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 2,
+              "doc_id": "product-RM-AUDIO-01",
+              "score": 0.4001956582069397,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 3,
+              "doc_id": "policy-support",
+              "score": 0.1822298914194107,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 4,
+              "doc_id": "policy-warranty",
+              "score": 0.12067753076553345,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            }
+          ]
+        },
+        {
+          "question": "Find the yoga mat that is 72 by 24 inches and made from TPE.",
+          "relevant_doc_ids": [
+            "product-RM-FIT-03"
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "doc_id": "product-RM-FIT-03",
+              "score": 0.7073904275894165,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 2,
+              "doc_id": "product-RM-FIT-03",
+              "score": 0.41725632548332214,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 3,
+              "doc_id": "product-RM-HOME-02",
+              "score": 0.1122976541519165,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 4,
+              "doc_id": "product-RM-AUDIO-01",
+              "score": 0.09184767305850983,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            }
+          ]
+        },
+        {
+          "question": "Which coffee maker brews a full pot in about eight minutes?",
+          "relevant_doc_ids": [
+            "product-RM-HOME-02"
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "doc_id": "product-RM-HOME-02",
+              "score": 0.5683517456054688,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 2,
+              "doc_id": "product-RM-HOME-02",
+              "score": 0.4746027886867523,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 3,
+              "doc_id": "policy-shipping",
+              "score": 0.11807315796613693,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            },
+            {
+              "rank": 4,
+              "doc_id": "product-RM-AUDIO-01",
+              "score": 0.09957650303840637,
+              "dense_score": null,
+              "keyword_score": null,
+              "rerank_score": null
+            }
+          ]
+        }
+      ],
+      "selection_score": 1.0
+    },
+    {
+      "name": "day20_hybrid_reranked",
+      "retrieval_mode": "hybrid",
+      "rerank": true,
+      "top_k": 4,
+      "candidate_k": 20,
+      "retrieval_metrics": {
+        "recall_at_4": 1.0,
+        "mrr_at_4": 1.0
+      },
+      "answer_quality": null,
+      "per_question": [
+        {
+          "question": "Can I return something I bought if it is still unused?",
+          "relevant_doc_ids": [
+            "policy-returns"
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "doc_id": "policy-returns",
+              "score": 3.52341628074646,
+              "dense_score": 0.6489973664283752,
+              "keyword_score": 0.22525979627228956,
+              "rerank_score": 3.52341628074646
+            },
+            {
+              "rank": 2,
+              "doc_id": "policy-warranty",
+              "score": -9.722280502319336,
+              "dense_score": 0.18982481956481934,
+              "keyword_score": null,
+              "rerank_score": -9.722280502319336
+            },
+            {
+              "rank": 3,
+              "doc_id": "product-RM-HOME-02",
+              "score": -11.185887336730957,
+              "dense_score": 0.09562433511018753,
+              "keyword_score": 0.05431442199447775,
+              "rerank_score": -11.185887336730957
+            },
+            {
+              "rank": 4,
+              "doc_id": "product-RM-HOME-02",
+              "score": -11.194134712219238,
+              "dense_score": 0.0473540723323822,
+              "keyword_score": null,
+              "rerank_score": -11.194134712219238
+            }
+          ]
+        },
+        {
+          "question": "How much does express delivery cost, and when should it arrive?",
+          "relevant_doc_ids": [
+            "policy-shipping"
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "doc_id": "policy-shipping",
+              "score": 6.276741027832031,
+              "dense_score": 0.770560622215271,
+              "keyword_score": 0.08473272048544207,
+              "rerank_score": 6.276741027832031
+            },
+            {
+              "rank": 2,
+              "doc_id": "policy-returns",
+              "score": -9.090126991271973,
+              "dense_score": 0.1676773726940155,
+              "keyword_score": 0.07914465371487209,
+              "rerank_score": -9.090126991271973
+            },
+            {
+              "rank": 3,
+              "doc_id": "product-RM-HOME-02",
+              "score": -9.523943901062012,
+              "dense_score": 0.2742706835269928,
+              "keyword_score": 0.0812702787646346,
+              "rerank_score": -9.523943901062012
+            },
+            {
+              "rank": 4,
+              "doc_id": "product-RM-AUDIO-01",
+              "score": -9.669146537780762,
+              "dense_score": 0.26227179169654846,
+              "keyword_score": 0.01781023508109938,
+              "rerank_score": -9.669146537780762
+            }
+          ]
+        },
+        {
+          "question": "What does the electronics guarantee cover, and what is excluded?",
+          "relevant_doc_ids": [
+            "policy-warranty"
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "doc_id": "policy-warranty",
+              "score": 1.6467090845108032,
+              "dense_score": 0.5079765319824219,
+              "keyword_score": 0.3341965890391106,
+              "rerank_score": 1.6467090845108032
+            },
+            {
+              "rank": 2,
+              "doc_id": "product-RM-HOME-02",
+              "score": -11.408291816711426,
+              "dense_score": 0.021781502291560173,
+              "keyword_score": 0.017697867970129278,
+              "rerank_score": -11.408291816711426
+            },
+            {
+              "rank": 3,
+              "doc_id": "policy-returns",
+              "score": -11.428006172180176,
+              "dense_score": 0.051249049603939056,
+              "keyword_score": 0.04184631432261461,
+              "rerank_score": -11.428006172180176
+            },
+            {
+              "rank": 4,
+              "doc_id": "product-RM-AUDIO-01",
+              "score": -11.43608283996582,
+              "dense_score": 0.1434294879436493,
+              "keyword_score": 0.01719800684530959,
+              "rerank_score": -11.43608283996582
+            }
+          ]
+        },
+        {
+          "question": "Which headphones can stay powered for 40 hours and pair with multiple devices?",
+          "relevant_doc_ids": [
+            "product-RM-AUDIO-01"
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "doc_id": "product-RM-AUDIO-01",
+              "score": 4.379266262054443,
+              "dense_score": 0.5318944454193115,
+              "keyword_score": 0.1583200710552595,
+              "rerank_score": 4.379266262054443
+            },
+            {
+              "rank": 2,
+              "doc_id": "product-RM-AUDIO-01",
+              "score": -7.170632362365723,
+              "dense_score": 0.4001956582069397,
+              "keyword_score": 0.2400304478745379,
+              "rerank_score": -7.170632362365723
+            },
+            {
+              "rank": 3,
+              "doc_id": "product-RM-HOME-02",
+              "score": -11.044320106506348,
+              "dense_score": 0.07921775430440903,
+              "keyword_score": 0.023642903780292386,
+              "rerank_score": -11.044320106506348
+            },
+            {
+              "rank": 4,
+              "doc_id": "policy-returns",
+              "score": -11.13875675201416,
+              "dense_score": 0.09350235760211945,
+              "keyword_score": 0.12792286789354873,
+              "rerank_score": -11.13875675201416
+            }
+          ]
+        },
+        {
+          "question": "Find the yoga mat that is 72 by 24 inches and made from TPE.",
+          "relevant_doc_ids": [
+            "product-RM-FIT-03"
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "doc_id": "product-RM-FIT-03",
+              "score": 5.253159523010254,
+              "dense_score": 0.41725632548332214,
+              "keyword_score": 0.20892339484119898,
+              "rerank_score": 5.253159523010254
+            },
+            {
+              "rank": 2,
+              "doc_id": "product-RM-FIT-03",
+              "score": -1.167428970336914,
+              "dense_score": 0.7073904275894165,
+              "keyword_score": 0.32225518207158493,
+              "rerank_score": -1.167428970336914
+            },
+            {
+              "rank": 3,
+              "doc_id": "product-RM-HOME-02",
+              "score": -11.330223083496094,
+              "dense_score": 0.1122976541519165,
+              "keyword_score": 0.06030180851402531,
+              "rerank_score": -11.330223083496094
+            },
+            {
+              "rank": 4,
+              "doc_id": "product-RM-AUDIO-01",
+              "score": -11.359265327453613,
+              "dense_score": 0.09184767305850983,
+              "keyword_score": 0.01199732039291119,
+              "rerank_score": -11.359265327453613
+            }
+          ]
+        },
+        {
+          "question": "Which coffee maker brews a full pot in about eight minutes?",
+          "relevant_doc_ids": [
+            "product-RM-HOME-02"
+          ],
+          "retrieved": [
+            {
+              "rank": 1,
+              "doc_id": "product-RM-HOME-02",
+              "score": 9.016640663146973,
+              "dense_score": 0.5683517456054688,
+              "keyword_score": 0.5887533124121007,
+              "rerank_score": 9.016640663146973
+            },
+            {
+              "rank": 2,
+              "doc_id": "product-RM-HOME-02",
+              "score": -1.2444876432418823,
+              "dense_score": 0.4746027886867523,
+              "keyword_score": null,
+              "rerank_score": -1.2444876432418823
+            },
+            {
+              "rank": 3,
+              "doc_id": "policy-returns",
+              "score": -11.107586860656738,
+              "dense_score": 0.053676486015319824,
+              "keyword_score": 0.06216643402804994,
+              "rerank_score": -11.107586860656738
+            },
+            {
+              "rank": 4,
+              "doc_id": "policy-support",
+              "score": -11.171772003173828,
+              "dense_score": 0.06893318891525269,
+              "keyword_score": null,
+              "rerank_score": -11.171772003173828
+            }
+          ]
+        }
+      ],
+      "selection_score": 1.0
+    }
+  ],
+  "selection": {
+    "name": "day19_vector_baseline",
+    "retrieval_mode": "vector",
+    "rerank": false,
+    "top_k": 4,
+    "candidate_k": 20,
+    "score": 1.0,
+    "rule": "Mean of Recall@k, MRR@k, and, when enabled, RAGAS faithfulness and answer relevancy."
+  }
+}

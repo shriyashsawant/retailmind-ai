@@ -6,7 +6,12 @@ from pathlib import Path
 from ..config import (
     CATALOG_PATH,
     CLIP_INDEX_PATH,
+    DAY20_EVALUATION_PATH,
+    RAG_CANDIDATE_K,
     RAG_INDEX_DIR,
+    RAG_RETRIEVAL_MODE,
+    RAG_RERANK_ENABLED,
+    RAG_RERANKER_MODEL,
     RAG_TOP_K,
     REVIEW_DATA_PATH,
     SEARCH_RESULT_LIMIT,
@@ -49,14 +54,60 @@ def build_summaries(
 _CHATBOT = None
 
 
-def get_chatbot(catalog_path=CATALOG_PATH, index_dir=RAG_INDEX_DIR, top_k=RAG_TOP_K):
+def _locked_retrieval_settings():
+    """Use the latest Day 20 selection report when it is available."""
+    retrieval_mode = RAG_RETRIEVAL_MODE
+    rerank = RAG_RERANK_ENABLED
+    top_k = RAG_TOP_K
+    candidate_k = RAG_CANDIDATE_K
+    try:
+        with open(DAY20_EVALUATION_PATH, "r", encoding="utf-8") as handle:
+            selection = json.load(handle).get("selection", {})
+        selected_mode = selection.get("retrieval_mode")
+        selected_rerank = selection.get("rerank")
+        if selected_mode in {"vector", "hybrid"} and isinstance(selected_rerank, bool):
+            retrieval_mode = selected_mode
+            rerank = selected_rerank
+            top_k = max(1, int(selection.get("top_k", top_k)))
+            candidate_k = max(top_k, int(selection.get("candidate_k", candidate_k)))
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return retrieval_mode, rerank, top_k, candidate_k
+
+
+def get_chatbot(
+    catalog_path=CATALOG_PATH,
+    index_dir=RAG_INDEX_DIR,
+    top_k=None,
+    retrieval_mode=None,
+    rerank=None,
+    candidate_k=None,
+):
     """Return the shared grounded support bot so a CLI session keeps history."""
     global _CHATBOT
-    cache_key = (str(catalog_path), str(index_dir), int(top_k))
+    locked_mode, locked_rerank, locked_top_k, locked_candidate_k = _locked_retrieval_settings()
+    retrieval_mode = retrieval_mode or locked_mode
+    rerank = locked_rerank if rerank is None else rerank
+    top_k = locked_top_k if top_k is None else top_k
+    candidate_k = locked_candidate_k if candidate_k is None else candidate_k
+    cache_key = (
+        str(catalog_path),
+        str(index_dir),
+        int(top_k),
+        retrieval_mode,
+        bool(rerank),
+        int(candidate_k),
+    )
     current_key = getattr(_CHATBOT, "_cache_key", None)
     if _CHATBOT is None or current_key != cache_key:
         _CHATBOT = GroundedSupportChatbot(
-            catalog_path=catalog_path, index_dir=index_dir, top_k=top_k
+            catalog_path=catalog_path,
+            index_dir=index_dir,
+            top_k=top_k,
+            retrieval_mode=retrieval_mode,
+            rerank=rerank,
+            candidate_k=candidate_k,
+            reranker_model=RAG_RERANKER_MODEL,
         )
         _CHATBOT._cache_key = cache_key
     return _CHATBOT
@@ -119,6 +170,7 @@ def search_catalog(
 
 
 def main(argv=None):
+    locked_mode, locked_rerank, locked_top_k, locked_candidate_k = _locked_retrieval_settings()
     parser = argparse.ArgumentParser(description="RetailMind LLM assistant")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -131,13 +183,29 @@ def main(argv=None):
     ask_parser.add_argument("question")
     ask_parser.add_argument("--product", help="Optional product hint for compatibility")
     ask_parser.add_argument("--index-dir", default=str(RAG_INDEX_DIR))
-    ask_parser.add_argument("--top-k", type=int, default=RAG_TOP_K)
+    ask_parser.add_argument("--top-k", type=int, default=locked_top_k)
+    ask_parser.add_argument("--retrieval", choices=("hybrid", "vector"), default=locked_mode)
+    ask_parser.add_argument("--candidate-k", type=int, default=locked_candidate_k)
+    ask_parser.add_argument(
+        "--rerank",
+        action=argparse.BooleanOptionalAction,
+        default=locked_rerank,
+        help="Use the cross-encoder to re-rank retrieved candidates",
+    )
     ask_parser.add_argument("--show-sources", action="store_true")
 
     chat_parser = subparsers.add_parser("chat", help="Start an interactive grounded support chat")
     chat_parser.add_argument("--product", help="Optional product hint for compatibility")
     chat_parser.add_argument("--index-dir", default=str(RAG_INDEX_DIR))
-    chat_parser.add_argument("--top-k", type=int, default=RAG_TOP_K)
+    chat_parser.add_argument("--top-k", type=int, default=locked_top_k)
+    chat_parser.add_argument("--retrieval", choices=("hybrid", "vector"), default=locked_mode)
+    chat_parser.add_argument("--candidate-k", type=int, default=locked_candidate_k)
+    chat_parser.add_argument(
+        "--rerank",
+        action=argparse.BooleanOptionalAction,
+        default=locked_rerank,
+        help="Use the cross-encoder to re-rank retrieved candidates",
+    )
     chat_parser.add_argument("--show-sources", action="store_true")
 
     speak_parser = subparsers.add_parser("speak", help="Speak a support answer aloud")
@@ -218,7 +286,13 @@ def main(argv=None):
         return 0
 
     try:
-        chatbot = get_chatbot(index_dir=getattr(args, "index_dir", RAG_INDEX_DIR), top_k=getattr(args, "top_k", RAG_TOP_K))
+        chatbot = get_chatbot(
+            index_dir=getattr(args, "index_dir", RAG_INDEX_DIR),
+            top_k=getattr(args, "top_k", locked_top_k),
+            retrieval_mode=getattr(args, "retrieval", locked_mode),
+            rerank=getattr(args, "rerank", locked_rerank),
+            candidate_k=getattr(args, "candidate_k", locked_candidate_k),
+        )
     except (LLMConfigurationError, OSError, FileNotFoundError, ValueError) as exc:
         print(f"Could not start the support bot: {exc}")
         return 1

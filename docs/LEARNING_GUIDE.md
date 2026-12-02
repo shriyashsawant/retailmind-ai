@@ -494,6 +494,20 @@ For our CNN, Trouser, Bag, Sandal and Ankle boot are almost always right (96% to
 
 ---
 
+## 4q. Day 20: hybrid search, re-ranking and RAG evaluation
+
+**The new problem.** Vector search finds passages with similar meaning, but it can miss an exact product code or policy phrase. It can also return a useful passage below less useful ones. Day 20 combines keyword and vector retrieval, then asks a cross-encoder to sort the best candidates for the question.
+
+**Session 1 — Hybrid retrieval.** TF-IDF finds chunks that share important words with the query. FAISS finds chunks with similar embeddings. Reciprocal-rank fusion combines their ranks, so the two search scores do not have to use the same scale.
+
+**Session 2 — Re-ranking.** A sentence-transformers CrossEncoder scores each `(question, passage)` pair in the candidate pool. This pairwise model is slower than vector search, so it only reorders a short list (up to 20 candidates) and passes the best four chunks to the existing grounded prompt.
+
+**Session 3 — Measure the change.** `data/rag_evaluation.json` contains six product and policy questions, reference answers, and the IDs of the documents expected to answer them. Recall@k measures whether an expected document appears in the retrieved list; MRR@k rewards finding it near the top. The full evaluator also scores faithfulness and answer relevancy with RAGAS for both the Day 19 baseline and the Day 20 configuration.
+
+**Try it:** `python -m src.rag search "How much does express delivery cost?" --mode hybrid --rerank`, then run `python -m src.rag evaluate`. The full run needs the configured Gemini API key and sends its benchmark prompts, answers, and retrieved product/policy passages to the model for RAGAS judging. `python -m src.rag evaluate --retrieval-only` skips answer generation and RAGAS; it still needs the local embedding and cross-encoder weights. The full results are saved to `reports/day20_evaluation.json`, and the assistant uses the winning configuration from that report. Full write-up: `docs/DAY20_INCREMENT.md`.
+
+---
+
 ## 5. The model zoo: what each model is, in one or two lines
 
 First, two families of problem:

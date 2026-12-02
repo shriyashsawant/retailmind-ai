@@ -42,6 +42,10 @@ class LLMClient:
             )
         return self._chat_model
 
+    def as_langchain_model(self):
+        """Return the configured LangChain model for integrations such as RAGAS."""
+        return self._get_model()
+
     def chat(self, messages, max_tokens=300, temperature=0.2):
         if not messages:
             raise ValueError("messages must contain at least one message")

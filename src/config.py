@@ -102,3 +102,11 @@ RAG_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 RAG_CHUNK_SIZE = 350
 RAG_CHUNK_OVERLAP = 60
 RAG_TOP_K = 4
+
+# --- Day 20: hybrid retrieval, re-ranking and evaluation ---
+RAG_RETRIEVAL_MODE = "hybrid"
+RAG_RERANK_ENABLED = True
+RAG_CANDIDATE_K = 20
+RAG_RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L6-v2"
+RAG_EVAL_DATASET = "data/rag_evaluation.json"
+DAY20_EVALUATION_PATH = "reports/day20_evaluation.json"

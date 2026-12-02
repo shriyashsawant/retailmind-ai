@@ -40,7 +40,7 @@ The last question should produce a missing-information response rather than a ha
 Grounded answers reduce hallucination risk in customer support and internal staff workflows. Source-backed responses are easier to trust, audit, and debug, which is essential before exposing the assistant to real users.
 
 ## Open blockers / honest notes
-1. **Real LLM key/config required for live answers.** Offline tests use a recording LLM; real `ask/chat` needs `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
+1. **Real LLM key/config required for live answers.** Offline tests use a recording LLM; real `ask/chat` needs `GOOGLE_API_KEY` (or `GEMINI_API_KEY`) with the configured Gemini model.
 2. **Retrieval quality is only as good as Day 18 index/chunks.** Poor chunking or missing docs can cause missing-context answers.
 3. **Citations are prompt-guided.** The model is instructed to cite labels; future work can enforce structured citation schemas.
-4. **No re-ranking/hybrid search yet.** Day 20 will improve retrieval quality and add measured evaluation.
+4. **Day 20 follow-up.** Hybrid retrieval, cross-encoder re-ranking, and measured evaluation are implemented in `docs/DAY20_INCREMENT.md`.

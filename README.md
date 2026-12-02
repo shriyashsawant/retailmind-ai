@@ -23,6 +23,8 @@ RetailMind AI is an incremental, end-to-end retail intelligence platform. Each d
 
 **Day 19 goal:** answer customer and staff questions with retrieval-grounded RAG responses — grounding cuts hallucination and gives trustworthy, source-backed answers.
 
+**Day 20 goal:** improve those answers with hybrid keyword + vector retrieval, cross-encoder re-ranking and a measured comparison against the Day 19 baseline.
+
 ---
 
 ## What shipped in Day 1
@@ -44,6 +46,8 @@ RetailMind AI is an incremental, end-to-end retail intelligence platform. Each d
 **Day 18 adds:** a RAG knowledge base that collects product/policy docs, chunks them with overlap, embeds them with sentence-transformers, and stores searchable vectors in FAISS. The index persists to disk for the next grounded RAG assistant increment.
 
 **Day 19 adds:** a grounded RAG assistant over the Day 18 FAISS store. It retrieves top-k chunks, prompts the LLM to answer only from that context, returns supporting passages/sources, and replaces the Day 14 ungrounded assistant path in `src/assistant` CLI/service.
+
+**Day 20 adds:** TF-IDF keyword retrieval fused with FAISS vector results using reciprocal-rank fusion, a cross-encoder re-ranker, and a six-question benchmark. The evaluator compares retrieval scores and RAGAS faithfulness/answer relevancy against the Day 19 vector-only baseline.
 
 ---
 
@@ -78,6 +82,8 @@ Key data facts:
 
 **Day 19 data:** uses the Day 18 FAISS store in `reports/rag_index/` as its retrieval source. No new dataset is required; answers must be grounded in retrieved product/policy chunks.
 
+**Day 20 data:** `data/rag_evaluation.json` contains six answerable product and policy questions, reference answers, and relevant document IDs. Evaluation results are written to `reports/day20_evaluation.json`.
+
 ---
 
 ## Repository structure
@@ -88,6 +94,7 @@ retailmind-ai/
 │   ├── catalog_init_index.json     # Day 16: catalog image mapping for img2img
 │   ├── campaign_selections.json    # Day 16: hand-picked variation and clip filenames
 │   ├── prompt_library.json         # Day 15: nine approved image briefs
+│   ├── rag_evaluation.json             # Day 20: six Q&A benchmark cases
 │   └── raw/
 │       ├── Telco-Customer-Churn.csv
 │       ├── amazon_reviews_sample.csv   # Day 14: text, label, product_id
@@ -125,7 +132,7 @@ retailmind-ai/
 │   ├── train_day13.py   # Day 13: DistilBERT (frozen and fine-tuned) vs TF-IDF for sentiment, plus ticket routing
 │   ├── sentiment_service.py   # the text module: predict_sentiment() and route_ticket()
 │   ├── demand_service.py   # the demand module: forecast_next_day() (Day 9), forecast_weeks() (Day 10)
-│   ├── assistant/       # Days 14, 17, 19: assistant, voice, grounded RAG QA
+│   ├── assistant/       # Days 14, 17, 19-20: assistant, voice, grounded RAG QA
 │   │   ├── data.py          # review and catalog loaders
 │   │   ├── prompts.py       # prompt templates
 │   │   ├── client.py        # thin OpenAI/Anthropic client (env-only key)
@@ -150,23 +157,26 @@ retailmind-ai/
 │   │   ├── service.py       # public facade + build/search CLI
 │   │   ├── __init__.py
 │   │   └── __main__.py      # python -m src.multimodal
-│   ├── rag/             # Days 18-19: RAG knowledge base + grounded QA
+│   ├── rag/             # Days 18-20: RAG knowledge base + grounded QA
 │   │   ├── corpus.py        # collect product/policy docs (+ optional styles.csv)
 │   │   ├── chunking.py      # overlap chunking with LangChain splitter
 │   │   ├── index.py         # sentence-transformers + FAISS persist/load/search
-│   │   ├── grounded.py      # Day 19: retrieve + grounded prompt + cited sources
-│   │   ├── service.py       # public facade + build/search CLI
+│   │   ├── retrieval.py     # Day 20: TF-IDF + RRF fusion + cross-encoder re-ranking
+│   │   ├── grounded.py      # Days 19-20: retrieve + grounded prompt + cited sources
+│   │   ├── evaluation.py    # Day 20: compare retrieval + RAGAS answer quality
+│   │   ├── service.py       # public facade + build/search/evaluate CLI
 │   │   ├── __init__.py
 │   │   └── __main__.py      # python -m src.rag
 │   └── service.py       # predict() helper + command line
 ├── docs/
-│   ├── LEARNING_GUIDE.md   # Days 1-18 explained in plain English
+│   ├── LEARNING_GUIDE.md   # Days 1-20 explained in plain English
 │   ├── DAY14_INCREMENT.md  # Day 14: what was built and why
 │   ├── DAY15_INCREMENT.md  # Day 15: what was built and why
 │   ├── DAY16_INCREMENT.md  # Day 16: what was built and why
 │   ├── DAY17_INCREMENT.md  # Day 17: what was built and why
 │   ├── DAY18_INCREMENT.md  # Day 18: what was built and why
-│   └── DAY19_INCREMENT.md  # Day 19: what was built and why
+│   ├── DAY19_INCREMENT.md  # Day 19: what was built and why
+│   └── DAY20_INCREMENT.md  # Day 20: hybrid retrieval, re-ranking and evaluation
 ├── models/              # persisted pipeline + metrics (generated)
 ├── notebooks/
 │   ├── 01_eda_and_baseline.ipynb
@@ -283,6 +293,12 @@ python -m src.rag search "Which headphones have long battery life?" --top-k 3
 # Day 19: ask grounded questions with retrieved sources
 python -m src.assistant ask "How do I return an unused item?" --show-sources
 python -m src.assistant chat --show-sources
+
+# Day 20: retrieve with TF-IDF + FAISS, then re-rank with a cross-encoder
+python -m src.rag search "Which headphones pair with multiple devices?" --mode hybrid --rerank
+
+# Day 20: compare against the Day 19 baseline and save retrieval + RAGAS scores
+python -m src.rag evaluate --index-dir reports/rag_index --output reports/day20_evaluation.json
 ```
 
 Run every command from the main project folder (the one that contains `src`).
@@ -305,6 +321,7 @@ Outputs:
 - `reports/variations/`, `reports/promos/`, `reports/variation_manifest.json` and `reports/campaign_set.json` — Day 16 variations, GIF clip and curated asset set (created on a GPU run, gitignored)
 - `reports/clip_index.json` and `reports/voice/*.wav` — Day 17 CLIP product embeddings and generated speech (created on a real model run, gitignored)
 - `reports/rag_index/` — Day 18 FAISS index, chunk metadata and embedding config (created by `python -m src.rag build`, gitignored)
+- `reports/day20_evaluation.json` — Day 20 retrieval and answer-quality comparison (created by `python -m src.rag evaluate`)
 
 ---
 
@@ -1044,7 +1061,42 @@ The 5 Day 19 offline tests use fake embeddings and a recording LLM, so they need
 
 ### Next iteration
 
-Raise RAG quality with **re-ranking, hybrid search, and measured evaluation**. Those improvements are not implemented yet.
+Day 20 extends this flow with hybrid retrieval, cross-encoder re-ranking, and a measured comparison against this vector-only baseline.
+
+---
+
+## Day 20 — RAG quality: hybrid retrieval and re-ranking
+
+The full increment note is in [`docs/DAY20_INCREMENT.md`](docs/DAY20_INCREMENT.md), and the repeatable benchmark is in [`data/rag_evaluation.json`](data/rag_evaluation.json).
+
+### What it does
+
+- **Hybrid retrieval:** TF-IDF keyword search and FAISS vector search each retrieve candidates; reciprocal-rank fusion combines their rankings.
+- **Cross-encoder re-ranking:** a sentence-transformers cross-encoder scores the fused candidates against the query and selects the final passages for the grounded prompt.
+- **Measured evaluation:** the six-question benchmark records Recall@k and MRR@k for Day 19 vector-only and Day 20 hybrid + re-ranking. With an LLM key, RAGAS also scores faithfulness and answer relevancy for both answer sets.
+- **Serving defaults:** before evaluation, the assistant uses hybrid retrieval + re-ranking. After evaluation, it reads the winning retrieval mode and re-ranking choice from `reports/day20_evaluation.json`; `--retrieval vector --no-rerank` always selects the Day 19 baseline explicitly.
+
+### Try it
+
+```bash
+# Build the Day 18 FAISS index once, if it is not already present
+python -m src.rag build
+
+# Inspect Day 20 retrieval only
+python -m src.rag search "How much does express delivery cost?" --mode hybrid --rerank
+
+# Run the full Day 19 vs Day 20 benchmark (requires GOOGLE_API_KEY)
+python -m src.rag evaluate
+
+# Or compare retrieval metrics without LLM answers or RAGAS
+python -m src.rag evaluate --retrieval-only
+
+# Ask with the Day 20 default, or explicitly select the Day 19 baseline
+python -m src.assistant ask "Can I return an unused item?" --show-sources
+python -m src.assistant ask "Can I return an unused item?" --retrieval vector --no-rerank --show-sources
+```
+
+The first re-ranking call downloads the cross-encoder model if it is not cached. Full evaluation generates answers with the configured Gemini model and uses RAGAS as an LLM judge; scores and the selected serving configuration are saved in `reports/day20_evaluation.json`. The retrieval-only run still loads the cross-encoder, but makes no LLM or RAGAS calls.
 
 ---
 
@@ -1080,12 +1132,13 @@ Raise RAG quality with **re-ranking, hybrid search, and measured evaluation**. T
 - [x] **Day 17** — SpeechT5 voice replies and CLIP text/image/multimodal product search; 15 offline tests close the generation track
 - [x] **Day 18** — RAG foundations: corpus chunking, sentence-transformer embeddings, FAISS vector store and semantic search; 9 offline tests
 - [x] **Day 19** — Grounded RAG assistant: retrieval over Day 18 FAISS store, context-only prompt, cited sources, and assistant replacement; 5 offline tests
-- [ ] **Day 20** — RAG quality: re-ranking, hybrid search and measured evaluation; later: API layer, monitoring, deployment
+- [x] **Day 20 implementation** — Hybrid TF-IDF + FAISS retrieval, cross-encoder re-ranking, and an evaluation command that compares against Day 19 and records the winning configuration
+- [ ] **Days 21–35** — API layer, monitoring, deployment and the remaining RetailMind product increments
 
 ---
 
 ## Tech stack
 
-`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` (Days 13-14, 17 TTS/CLIP) · `torch` · `sentence-transformers` / `faiss-cpu` / `langchain` (Day 18) · `google-genai` / LangChain+LangGraph Gemini (Days 14,19) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
+`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` (Days 13-14, 17 TTS/CLIP) · `torch` · `sentence-transformers` / `faiss-cpu` / `langchain` / `ragas` (Days 18-20) · `google-genai` / LangChain+LangGraph Gemini (Days 14,19) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
 
 Built as part of the **RetailMind AI** 35-day incremental project.

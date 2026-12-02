@@ -1,0 +1,32 @@
+[
+  {
+    "question": "Can I return something I bought if it is still unused?",
+    "reference_answer": "Unused items can be returned within 30 days of delivery for a full refund.",
+    "relevant_doc_ids": ["policy-returns"]
+  },
+  {
+    "question": "How much does express delivery cost, and when should it arrive?",
+    "reference_answer": "Express shipping costs a flat $12 and normally arrives in 1 to 2 business days.",
+    "relevant_doc_ids": ["policy-shipping"]
+  },
+  {
+    "question": "What does the electronics guarantee cover, and what is excluded?",
+    "reference_answer": "Electronics have a 2-year limited warranty for manufacturing defects. It excludes accidental damage, cosmetic wear, and normal battery degradation.",
+    "relevant_doc_ids": ["policy-warranty"]
+  },
+  {
+    "question": "Which headphones can stay powered for 40 hours and pair with multiple devices?",
+    "reference_answer": "The RetailMind Studio Wireless Headphones (RM-AUDIO-01) have a 40-hour battery and Bluetooth 5.3 multipoint pairing.",
+    "relevant_doc_ids": ["product-RM-AUDIO-01"]
+  },
+  {
+    "question": "Find the yoga mat that is 72 by 24 inches and made from TPE.",
+    "reference_answer": "The RetailMind Balance Yoga Mat (RM-FIT-03) is 72 x 24 inches and made from eco-friendly TPE.",
+    "relevant_doc_ids": ["product-RM-FIT-03"]
+  },
+  {
+    "question": "Which coffee maker brews a full pot in about eight minutes?",
+    "reference_answer": "The RetailMind Brew Daily Coffee Maker (RM-HOME-02) brews a full pot in about 8 minutes.",
+    "relevant_doc_ids": ["product-RM-HOME-02"]
+  }
+]

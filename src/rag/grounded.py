@@ -1,4 +1,4 @@
-"""Grounded RAG question answering over the Day 18 knowledge base.
+"""Grounded RAG question answering over the RetailMind knowledge base.
 
 The assistant retrieves relevant chunks from FAISS, asks the LLM to answer only
 from that context, and returns the supporting passages for verification.
@@ -11,8 +11,14 @@ from dataclasses import dataclass
 from langchain_core.prompts import ChatPromptTemplate
 from langgraph.graph import END, START, StateGraph
 
-from ..config import RAG_INDEX_DIR, RAG_TOP_K
+from ..config import (
+    RAG_CANDIDATE_K,
+    RAG_INDEX_DIR,
+    RAG_RERANKER_MODEL,
+    RAG_TOP_K,
+)
 from .index import load_knowledge_base
+from .retrieval import CrossEncoderReranker, HybridRetriever
 
 RAG_SYSTEM_PROMPT = """You are the RetailMind grounded support assistant.
 Answer customer and staff questions using only the retrieved context below.
@@ -71,6 +77,13 @@ def format_sources(chunks):
             {
                 "rank": chunk.get("rank"),
                 "score": chunk.get("score"),
+                "retrieval_method": chunk.get("retrieval_method"),
+                "dense_rank": chunk.get("dense_rank"),
+                "dense_score": chunk.get("dense_score"),
+                "keyword_rank": chunk.get("keyword_rank"),
+                "keyword_score": chunk.get("keyword_score"),
+                "candidate_rank": chunk.get("candidate_rank"),
+                "rerank_score": chunk.get("rerank_score"),
                 "doc_id": chunk.get("doc_id"),
                 "chunk_id": chunk.get("chunk_id"),
                 "title": chunk.get("title"),
@@ -91,12 +104,32 @@ def build_rag_prompt():
 class GroundedRAGAssistant:
     """Simple retrieval-grounded assistant using LangChain + LangGraph."""
 
-    def __init__(self, llm=None, knowledge_base=None, index_dir=RAG_INDEX_DIR, top_k=RAG_TOP_K, embedder=None):
+    def __init__(
+        self,
+        llm=None,
+        knowledge_base=None,
+        index_dir=RAG_INDEX_DIR,
+        top_k=RAG_TOP_K,
+        embedder=None,
+        retrieval_mode="vector",
+        rerank=False,
+        candidate_k=RAG_CANDIDATE_K,
+        reranker=None,
+        reranker_model=RAG_RERANKER_MODEL,
+    ):
         from ..assistant.client import LLMClient
 
+        if retrieval_mode not in {"vector", "hybrid"}:
+            raise ValueError("retrieval_mode must be 'vector' or 'hybrid'")
         self.llm = llm or LLMClient()
         self.index_dir = index_dir
         self.top_k = top_k
+        self.retrieval_mode = retrieval_mode
+        self.rerank_enabled = bool(rerank)
+        self.candidate_k = max(int(candidate_k), int(top_k))
+        self.reranker_model = reranker_model
+        self._reranker = reranker
+        self._hybrid_retriever = None
         self.embedder = embedder
         self._knowledge_base = knowledge_base
         self.history = []
@@ -113,7 +146,7 @@ class GroundedRAGAssistant:
         graph = StateGraph(dict)
 
         def retrieve(state):
-            chunks = self.knowledge_base.search(state["question"], top_k=state["top_k"])
+            chunks = self.retrieve(state["question"], top_k=state["top_k"])
             return {"question": state["question"], "chunks": chunks, "context": format_context(chunks)}
 
         def generate(state):
@@ -128,8 +161,36 @@ class GroundedRAGAssistant:
         graph.add_edge("generate", END)
         return graph.compile()
 
+    def _get_hybrid_retriever(self):
+        if self._hybrid_retriever is None:
+            self._hybrid_retriever = HybridRetriever(self.knowledge_base)
+        return self._hybrid_retriever
+
+    def _get_reranker(self):
+        if self._reranker is None:
+            self._reranker = CrossEncoderReranker(self.reranker_model)
+        return self._reranker
+
     def retrieve(self, question, top_k=None):
-        return self.knowledge_base.search(question, top_k=top_k or self.top_k)
+        question = str(question or "").strip()
+        if not question:
+            raise ValueError("question must not be empty")
+        result_k = self.top_k if top_k is None else max(1, int(top_k))
+
+        if self.retrieval_mode == "hybrid":
+            candidate_k = min(max(result_k, self.candidate_k), self.knowledge_base.size)
+            candidates = self._get_hybrid_retriever().search(
+                question, candidate_k=candidate_k
+            )
+        else:
+            candidate_k = result_k
+            if self.rerank_enabled:
+                candidate_k = min(max(result_k, self.candidate_k), self.knowledge_base.size)
+            candidates = self.knowledge_base.search(question, top_k=candidate_k)
+
+        if self.rerank_enabled:
+            return self._get_reranker().rerank(question, candidates, top_k=result_k)
+        return candidates[:result_k]
 
     def ask(self, question, top_k=None, include_sources=True):
         question = str(question or "").strip()
