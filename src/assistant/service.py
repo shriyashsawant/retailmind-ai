@@ -17,6 +17,7 @@ from ..config import (
     SEARCH_RESULT_LIMIT,
     SUMMARIES_PATH,
 )
+from .agent import RetailMindAgent
 from .client import LLMConfigurationError, LLMError
 from .rag_chatbot import GroundedSupportChatbot
 from .summarizer import ReviewSummarizer, summarize_reviews
@@ -52,6 +53,7 @@ def build_summaries(
 
 
 _CHATBOT = None
+_AGENT = None
 
 
 def _locked_retrieval_settings():
@@ -113,10 +115,33 @@ def get_chatbot(
     return _CHATBOT
 
 
+def get_agent(index_dir=RAG_INDEX_DIR, top_k=None, retail_data_path=None):
+    """Return the shared Day 21 tool-using agent."""
+    global _AGENT
+    from ..config import ONLINE_RETAIL_FILE
+
+    _, _, locked_top_k, _ = _locked_retrieval_settings()
+    top_k = locked_top_k if top_k is None else top_k
+    retail_data_path = str(retail_data_path or ONLINE_RETAIL_FILE)
+    cache_key = (str(index_dir), int(top_k), retail_data_path)
+    if _AGENT is None or getattr(_AGENT, "_cache_key", None) != cache_key:
+        _AGENT = RetailMindAgent(index_dir=index_dir, top_k=top_k, retail_data_path=retail_data_path)
+        _AGENT._cache_key = cache_key
+    return _AGENT
+
+
 def answer(question, product_id=None, chatbot=None, include_sources=False):
-    """Ask the grounded support assistant one question."""
-    bot = chatbot or get_chatbot()
-    return bot.ask(question, product_id=product_id, include_sources=include_sources)
+    """Ask the Day 21 agent one question."""
+    bot = chatbot or get_agent()
+    if hasattr(bot, "ask"):
+        try:
+            return bot.ask(question, product_id=product_id, include_sources=include_sources)
+        except TypeError:
+            result = bot.ask(question)
+            if include_sources:
+                return result
+            return result.get("answer", result) if isinstance(result, dict) else result
+    raise TypeError("chatbot must provide ask()")
 
 
 def speak(
@@ -179,33 +204,25 @@ def main(argv=None):
     summary_parser.add_argument("--output", default=str(SUMMARIES_PATH))
     summary_parser.add_argument("--model", help="Hugging Face summarization model")
 
-    ask_parser = subparsers.add_parser("ask", help="Ask one grounded support question")
+    ask_parser = subparsers.add_parser("ask", help="Ask one agent question (tools + RAG)")
     ask_parser.add_argument("question")
     ask_parser.add_argument("--product", help="Optional product hint for compatibility")
     ask_parser.add_argument("--index-dir", default=str(RAG_INDEX_DIR))
     ask_parser.add_argument("--top-k", type=int, default=locked_top_k)
+    ask_parser.add_argument("--retail-data", default=None, help="Online Retail CSV for order/inventory tools")
     ask_parser.add_argument("--retrieval", choices=("hybrid", "vector"), default=locked_mode)
     ask_parser.add_argument("--candidate-k", type=int, default=locked_candidate_k)
-    ask_parser.add_argument(
-        "--rerank",
-        action=argparse.BooleanOptionalAction,
-        default=locked_rerank,
-        help="Use the cross-encoder to re-rank retrieved candidates",
-    )
+    ask_parser.add_argument("--rerank", action=argparse.BooleanOptionalAction, default=locked_rerank)
     ask_parser.add_argument("--show-sources", action="store_true")
 
-    chat_parser = subparsers.add_parser("chat", help="Start an interactive grounded support chat")
+    chat_parser = subparsers.add_parser("chat", help="Start an interactive agent chat (tools + RAG)")
     chat_parser.add_argument("--product", help="Optional product hint for compatibility")
     chat_parser.add_argument("--index-dir", default=str(RAG_INDEX_DIR))
     chat_parser.add_argument("--top-k", type=int, default=locked_top_k)
+    chat_parser.add_argument("--retail-data", default=None, help="Online Retail CSV for order/inventory tools")
     chat_parser.add_argument("--retrieval", choices=("hybrid", "vector"), default=locked_mode)
     chat_parser.add_argument("--candidate-k", type=int, default=locked_candidate_k)
-    chat_parser.add_argument(
-        "--rerank",
-        action=argparse.BooleanOptionalAction,
-        default=locked_rerank,
-        help="Use the cross-encoder to re-rank retrieved candidates",
-    )
+    chat_parser.add_argument("--rerank", action=argparse.BooleanOptionalAction, default=locked_rerank)
     chat_parser.add_argument("--show-sources", action="store_true")
 
     speak_parser = subparsers.add_parser("speak", help="Speak a support answer aloud")
@@ -286,42 +303,63 @@ def main(argv=None):
         return 0
 
     try:
-        chatbot = get_chatbot(
+        chatbot = get_agent(
             index_dir=getattr(args, "index_dir", RAG_INDEX_DIR),
             top_k=getattr(args, "top_k", locked_top_k),
-            retrieval_mode=getattr(args, "retrieval", locked_mode),
-            rerank=getattr(args, "rerank", locked_rerank),
-            candidate_k=getattr(args, "candidate_k", locked_candidate_k),
+            retail_data_path=getattr(args, "retail_data", None),
         )
-    except (LLMConfigurationError, OSError, FileNotFoundError, ValueError) as exc:
-        print(f"Could not start the support bot: {exc}")
-        return 1
+        # Preserve Day 20 retrieval flags by configuring agent RAG tool when present.
+        if hasattr(chatbot, "rag_chatbot"):
+            try:
+                chatbot.rag_chatbot = get_chatbot(
+                    index_dir=getattr(args, "index_dir", RAG_INDEX_DIR),
+                    top_k=getattr(args, "top_k", locked_top_k),
+                    retrieval_mode=getattr(args, "retrieval", locked_mode),
+                    rerank=getattr(args, "rerank", locked_rerank),
+                    candidate_k=getattr(args, "candidate_k", locked_candidate_k),
+                )
+            except Exception:
+                pass
+    except Exception as exc:
+        try:
+            chatbot = get_chatbot(
+                index_dir=getattr(args, "index_dir", RAG_INDEX_DIR),
+                top_k=getattr(args, "top_k", locked_top_k),
+                retrieval_mode=getattr(args, "retrieval", locked_mode),
+                rerank=getattr(args, "rerank", locked_rerank),
+                candidate_k=getattr(args, "candidate_k", locked_candidate_k),
+            )
+        except Exception:
+            print(f"Could not start the agent: {exc}")
+            return 1
 
     if args.command == "ask":
         try:
             try:
                 result = chatbot.ask(
                     args.question,
-                    product_id=args.product,
+                    product_id=getattr(args, "product", None),
                     include_sources=args.show_sources,
                 )
             except TypeError:
-                result = chatbot.ask(args.question, product_id=args.product)
+                result = chatbot.ask(args.question, include_sources=args.show_sources)
         except (LLMError, LLMConfigurationError, ValueError, FileNotFoundError) as exc:
             print(f"Could not answer: {exc}")
             return 1
         if args.show_sources and isinstance(result, dict):
             print(result.get("answer", ""))
-            print("\nSources:")
-            for source in result.get("sources", []):
-                print(
-                    f"- [{source.get('rank')}] {source.get('title')} ({source.get('doc_id')}) score={source.get('score', 0):.4f}"
-                )
+            sources = result.get("sources", [])
+            if sources:
+                print("\nSources:")
+                for source in sources:
+                    print(
+                        f"- [{source.get('rank')}] {source.get('title')} ({source.get('doc_id')}) score={source.get('score', 0):.4f}"
+                    )
         else:
             print(result["answer"] if isinstance(result, dict) else result)
         return 0
 
-    print("RetailMind grounded support chat. Type 'quit' or 'exit' to leave.")
+    print("RetailMind agent chat. Type 'quit' or 'exit' to leave.")
     while True:
         try:
             question = input("You: ").strip()
@@ -333,22 +371,9 @@ def main(argv=None):
         if not question:
             continue
         try:
-            try:
-                result = chatbot.ask(
-                    question, product_id=args.product, include_sources=args.show_sources
-                )
-            except TypeError:
-                result = chatbot.ask(question, product_id=args.product)
-            if args.show_sources and isinstance(result, dict):
-                print(f"\nAssistant: {result.get('answer', '')}")
-                for source in result.get("sources", []):
-                    print(
-                        f"  [{source.get('rank')}] {source.get('title')} ({source.get('doc_id')}) score={source.get('score', 0):.4f}"
-                    )
-                print()
-            else:
-                text_out = result["answer"] if isinstance(result, dict) else result
-                print(f"\nAssistant: {text_out}\n")
+            result = chatbot.ask(question, include_sources=args.show_sources)
+            text_out = result["answer"] if isinstance(result, dict) else result
+            print(f"\nAssistant: {text_out}\n")
         except (LLMError, LLMConfigurationError, ValueError, FileNotFoundError) as exc:
             print(f"Error: {exc}")
             break

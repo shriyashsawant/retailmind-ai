@@ -201,9 +201,12 @@ class ServiceTests(unittest.TestCase):
             self.assertEqual(saved["summaries"][0]["product_id"], "RM-FIT-03")
 
     def test_ask_cli_prints_answer(self):
-        bot = SupportChatbot(llm=RecordingLLM(replies=["The mat is $38."]))
+        class FakeAgent:
+            def ask(self, question, include_sources=False):
+                return {"answer": "The mat is $38.", "sources": []}
+
         buffer = io.StringIO()
-        with patch("src.assistant.service.get_chatbot", return_value=bot):
+        with patch("src.assistant.service.get_agent", return_value=FakeAgent()):
             with redirect_stdout(buffer):
                 status = main(["ask", "How much is the yoga mat?"])
         self.assertEqual(status, 0)

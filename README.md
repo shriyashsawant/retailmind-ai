@@ -49,6 +49,8 @@ RetailMind AI is an incremental, end-to-end retail intelligence platform. Each d
 
 **Day 20 adds:** TF-IDF keyword retrieval fused with FAISS vector results using reciprocal-rank fusion, a cross-encoder re-ranker, and a six-question benchmark. The evaluator compares retrieval scores and RAGAS faithfulness/answer relevancy against the Day 19 vector-only baseline.
 
+**Day 21 adds:** a LangChain agent with function-calling tools over Online Retail transactions. It can check order status by invoice, check inventory/product movement by stock code, and call the grounded RAG knowledge base for policy/product questions, so it can both act and answer.
+
 ---
 
 ## Dataset
@@ -84,6 +86,8 @@ Key data facts:
 
 **Day 20 data:** `data/rag_evaluation.json` contains six answerable product and policy questions, reference answers, and relevant document IDs. Evaluation results are written to `reports/day20_evaluation.json`.
 
+**Day 21 data:** `data/raw/online_retail_sample.csv` provides sample Online Retail II-style transactions for order/inventory tools. Replace with the full UCI Online Retail II CSV at `ONLINE_RETAIL_FILE` for real coverage.
+
 ---
 
 ## Repository structure
@@ -98,6 +102,7 @@ retailmind-ai/
 │   └── raw/
 │       ├── Telco-Customer-Churn.csv
 │       ├── amazon_reviews_sample.csv   # Day 14: text, label, product_id
+│       ├── online_retail_sample.csv    # Day 21: sample order/inventory transactions
 │       └── product_catalog.json        # Days 14-16: products, policies, brand voice
 ├── src/
 │   ├── config.py        # file names, column names, settings
@@ -132,15 +137,17 @@ retailmind-ai/
 │   ├── train_day13.py   # Day 13: DistilBERT (frozen and fine-tuned) vs TF-IDF for sentiment, plus ticket routing
 │   ├── sentiment_service.py   # the text module: predict_sentiment() and route_ticket()
 │   ├── demand_service.py   # the demand module: forecast_next_day() (Day 9), forecast_weeks() (Day 10)
-│   ├── assistant/       # Days 14, 17, 19-20: assistant, voice, grounded RAG QA
+│   ├── assistant/       # Days 14,17,19-21: assistant, voice, grounded RAG, tool agent
+│   │   ├── agent.py         # Day 21: LangChain agent with order/inventory/RAG tools
+│   │   ├── chatbot.py       # legacy Day 14 token-overlap chatbot (kept for comparison)
+│   │   ├── client.py        # thin LangChain/Gemini client (env-only key)
 │   │   ├── data.py          # review and catalog loaders
 │   │   ├── prompts.py       # prompt templates
-│   │   ├── client.py        # thin OpenAI/Anthropic client (env-only key)
-│   │   ├── summarizer.py    # HF summarization pipeline → theme summaries
-│   │   ├── chatbot.py       # legacy Day 14 token-overlap chatbot (kept for comparison)
 │   │   ├── rag_chatbot.py   # Day 19: grounded RAG assistant wrapper
-│   │   ├── tts.py           # Day 17: SpeechT5 voice synthesis + WAV writer
 │   │   ├── service.py       # facade + summaries/ask/chat/speak/search CLI
+│   │   ├── summarizer.py    # HF summarization pipeline → theme summaries
+│   │   ├── tools.py         # Day 21: Online Retail order/inventory tools
+│   │   ├── tts.py           # Day 17: SpeechT5 voice synthesis + WAV writer
 │   │   └── __main__.py      # python -m src.assistant
 │   ├── creative/        # Days 15-16: diffusion imagery and variations
 │   │   ├── prompts.py       # Day 15: catalog → prompts, styles, negative prompt, seeds
@@ -1094,6 +1101,10 @@ python -m src.rag evaluate --retrieval-only
 # Ask with the Day 20 default, or explicitly select the Day 19 baseline
 python -m src.assistant ask "Can I return an unused item?" --show-sources
 python -m src.assistant ask "Can I return an unused item?" --retrieval vector --no-rerank --show-sources
+
+# Day 21 agent (order/inventory tools + RAG)
+python -m src.assistant ask "What is the status of invoice 536365?"
+python -m src.assistant ask "How many units moved for stock code 85123A?"
 ```
 
 The first re-ranking call downloads the cross-encoder model if it is not cached. Full evaluation generates answers with the configured Gemini model and uses RAGAS as an LLM judge; scores and the selected serving configuration are saved in `reports/day20_evaluation.json`. The retrieval-only run still loads the cross-encoder, but makes no LLM or RAGAS calls.
@@ -1133,12 +1144,13 @@ The first re-ranking call downloads the cross-encoder model if it is not cached.
 - [x] **Day 18** — RAG foundations: corpus chunking, sentence-transformer embeddings, FAISS vector store and semantic search; 9 offline tests
 - [x] **Day 19** — Grounded RAG assistant: retrieval over Day 18 FAISS store, context-only prompt, cited sources, and assistant replacement; 5 offline tests
 - [x] **Day 20 implementation** — Hybrid TF-IDF + FAISS retrieval, cross-encoder re-ranking, and an evaluation command that compares against Day 19 and records the winning configuration
-- [ ] **Days 21–35** — API layer, monitoring, deployment and the remaining RetailMind product increments
+- [x] **Day 21** — LangChain tool-using agent for Online Retail order status and inventory lookups, connected to grounded RAG so it can answer and act
+- [ ] **Days 22–35** — Multi-agent orchestration, API layer, monitoring, deployment and remaining RetailMind increments
 
 ---
 
 ## Tech stack
 
-`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` (Days 13-14, 17 TTS/CLIP) · `torch` · `sentence-transformers` / `faiss-cpu` / `langchain` / `ragas` (Days 18-20) · `google-genai` / LangChain+LangGraph Gemini (Days 14,19) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
+`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` (Days 13-14, 17 TTS/CLIP) · `torch` · `sentence-transformers` / `faiss-cpu` / `langchain` / `ragas` (Days 18-20) · Gemini / LangGraph (Days 14,19-20) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
 
 Built as part of the **RetailMind AI** 35-day incremental project.

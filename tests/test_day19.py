@@ -128,7 +128,7 @@ class AssistantCLITests(unittest.TestCase):
                 }
 
         buffer = io.StringIO()
-        with patch("src.assistant.service.get_chatbot", return_value=FakeBot()):
+        with patch("src.assistant.service.get_agent", return_value=FakeBot()):
             with redirect_stdout(buffer):
                 code = assistant_main(["ask", "What is the return policy?", "--show-sources"])
         self.assertEqual(code, 0)

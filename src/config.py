@@ -110,3 +110,7 @@ RAG_CANDIDATE_K = 20
 RAG_RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L6-v2"
 RAG_EVAL_DATASET = "data/rag_evaluation.json"
 DAY20_EVALUATION_PATH = "reports/day20_evaluation.json"
+
+# --- Day 21: agent tools over Online Retail II ---
+ONLINE_RETAIL_FILE = "data/raw/online_retail_sample.csv"
+AGENT_MAX_HISTORY = 10
