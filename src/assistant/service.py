@@ -7,6 +7,12 @@ from ..config import (
     CATALOG_PATH,
     CLIP_INDEX_PATH,
     DAY20_EVALUATION_PATH,
+    DAY23_LORA_ADAPTER_DIR,
+    DAY23_LORA_DATA_PATH,
+    DAY23_LORA_EPOCHS,
+    DAY23_LORA_MAX_LENGTH,
+    DAY23_LORA_MODEL,
+    DAY23_LORA_REPORT_PATH,
     RAG_CANDIDATE_K,
     RAG_INDEX_DIR,
     RAG_RETRIEVAL_MODE,
@@ -84,6 +90,7 @@ def get_chatbot(
     retrieval_mode=None,
     rerank=None,
     candidate_k=None,
+    llm=None,
 ):
     """Return the shared grounded support bot so a CLI session keeps history."""
     global _CHATBOT
@@ -99,18 +106,22 @@ def get_chatbot(
         retrieval_mode,
         bool(rerank),
         int(candidate_k),
+        id(llm) if llm is not None else None,
     )
     current_key = getattr(_CHATBOT, "_cache_key", None)
     if _CHATBOT is None or current_key != cache_key:
-        _CHATBOT = GroundedSupportChatbot(
-            catalog_path=catalog_path,
-            index_dir=index_dir,
-            top_k=top_k,
-            retrieval_mode=retrieval_mode,
-            rerank=rerank,
-            candidate_k=candidate_k,
-            reranker_model=RAG_RERANKER_MODEL,
-        )
+        chatbot_options = {
+            "catalog_path": catalog_path,
+            "index_dir": index_dir,
+            "top_k": top_k,
+            "retrieval_mode": retrieval_mode,
+            "rerank": rerank,
+            "candidate_k": candidate_k,
+            "reranker_model": RAG_RERANKER_MODEL,
+        }
+        if llm is not None:
+            chatbot_options["llm"] = llm
+        _CHATBOT = GroundedSupportChatbot(**chatbot_options)
         _CHATBOT._cache_key = cache_key
     return _CHATBOT
 
@@ -208,6 +219,41 @@ def main(argv=None):
     summary_parser.add_argument("--output", default=str(SUMMARIES_PATH))
     summary_parser.add_argument("--model", help="Hugging Face summarization model")
 
+    lora_build_parser = subparsers.add_parser(
+        "lora-build", help="Build deterministic RetailMind LoRA training examples"
+    )
+    lora_build_parser.add_argument("--catalog", default=str(CATALOG_PATH))
+    lora_build_parser.add_argument("--output", default=str(DAY23_LORA_DATA_PATH))
+
+    lora_train_parser = subparsers.add_parser(
+        "lora-train", help="Train and evaluate a local LoRA support adapter"
+    )
+    lora_train_parser.add_argument("--catalog", default=str(CATALOG_PATH))
+    lora_train_parser.add_argument("--data", default=str(DAY23_LORA_DATA_PATH))
+    lora_train_parser.add_argument("--model", default=DAY23_LORA_MODEL)
+    lora_train_parser.add_argument("--adapter-dir", default=str(DAY23_LORA_ADAPTER_DIR))
+    lora_train_parser.add_argument("--report", default=str(DAY23_LORA_REPORT_PATH))
+    lora_train_parser.add_argument("--epochs", type=int, default=DAY23_LORA_EPOCHS)
+    lora_train_parser.add_argument("--batch-size", type=int, default=2)
+    lora_train_parser.add_argument("--max-length", type=int, default=DAY23_LORA_MAX_LENGTH)
+
+    lora_ask_parser = subparsers.add_parser(
+        "lora-ask", help="Ask the grounded support bot using the trained local LoRA adapter"
+    )
+    lora_ask_parser.add_argument("question")
+    lora_ask_parser.add_argument("--index-dir", default=str(RAG_INDEX_DIR))
+    lora_ask_parser.add_argument("--top-k", type=int, default=locked_top_k)
+    lora_ask_parser.add_argument(
+        "--retrieval", choices=("hybrid", "vector"), default=locked_mode
+    )
+    lora_ask_parser.add_argument("--candidate-k", type=int, default=locked_candidate_k)
+    lora_ask_parser.add_argument(
+        "--rerank", action=argparse.BooleanOptionalAction, default=locked_rerank
+    )
+    lora_ask_parser.add_argument("--model", default=DAY23_LORA_MODEL)
+    lora_ask_parser.add_argument("--adapter-dir", default=str(DAY23_LORA_ADAPTER_DIR))
+    lora_ask_parser.add_argument("--show-sources", action="store_true")
+
     ask_parser = subparsers.add_parser("ask", help="Ask the supervisor workflow (specialists + RAG)")
     ask_parser.add_argument("question")
     ask_parser.add_argument("--product", help="Optional product hint for compatibility")
@@ -245,6 +291,82 @@ def main(argv=None):
     search_parser.add_argument("--build", action="store_true")
 
     args = parser.parse_args(argv)
+
+    if args.command == "lora-build":
+        from .lora import build_lora_dataset
+
+        try:
+            result = build_lora_dataset(catalog_path=args.catalog, output_path=args.output)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            print(f"Could not build LoRA training data: {exc}")
+            return 1
+        print(
+            f"Wrote {result['example_count']} examples from {result['source_count']} sources "
+            f"to {result['output_path']}"
+        )
+        print(f"Counts by kind: {result['counts_by_kind']}")
+        return 0
+
+    if args.command == "lora-train":
+        from .lora import train_lora
+
+        try:
+            report = train_lora(
+                catalog_path=args.catalog,
+                data_path=args.data,
+                adapter_dir=args.adapter_dir,
+                report_path=args.report,
+                model_name=args.model,
+                epochs=args.epochs,
+                batch_size=args.batch_size,
+                max_length=args.max_length,
+            )
+        except (RuntimeError, ValueError, OSError, FileNotFoundError) as exc:
+            print(f"Could not train the LoRA adapter: {exc}")
+            return 1
+        print(json.dumps(report, indent=2))
+        return 0
+
+    if args.command == "lora-ask":
+        from .lora import LoRAChatModel
+
+        try:
+            local_model = LoRAChatModel(
+                model_name=args.model,
+                adapter_dir=args.adapter_dir,
+            )
+            chatbot = get_chatbot(
+                index_dir=args.index_dir,
+                top_k=args.top_k,
+                retrieval_mode=args.retrieval,
+                rerank=args.rerank,
+                candidate_k=args.candidate_k,
+                llm=local_model,
+            )
+            result = chatbot.ask(args.question, include_sources=args.show_sources)
+        except (
+            LLMError,
+            LLMConfigurationError,
+            RuntimeError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as exc:
+            print(f"Could not answer with the local LoRA model: {exc}")
+            return 1
+        if args.show_sources and isinstance(result, dict):
+            print(result.get("answer", ""))
+            sources = result.get("sources", [])
+            if sources:
+                print("\nSources:")
+                for source in sources:
+                    print(
+                        f"- [{source.get('rank')}] {source.get('title')} "
+                        f"({source.get('doc_id')}) score={source.get('score', 0):.4f}"
+                    )
+        else:
+            print(result["answer"] if isinstance(result, dict) else result)
+        return 0
 
     if args.command == "summaries":
         summarizer = ReviewSummarizer(model_name=args.model) if args.model else None
@@ -357,7 +479,8 @@ def main(argv=None):
                 print("\nSources:")
                 for source in sources:
                     print(
-                        f"- [{source.get('rank')}] {source.get('title')} ({source.get('doc_id')}) score={source.get('score', 0):.4f}"
+                        f"- [{source.get('rank')}] {source.get('title')} "
+                        f"({source.get('doc_id')}) score={source.get('score', 0):.4f}"
                     )
         else:
             print(result["answer"] if isinstance(result, dict) else result)

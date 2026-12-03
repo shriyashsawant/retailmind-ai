@@ -114,3 +114,11 @@ DAY20_EVALUATION_PATH = "reports/day20_evaluation.json"
 # --- Day 21: agent tools over Online Retail II ---
 ONLINE_RETAIL_FILE = "data/raw/online_retail_sample.csv"
 AGENT_MAX_HISTORY = 10
+
+# --- Day 23: PEFT LoRA adapter for grounded RetailMind support ---
+DAY23_LORA_MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
+DAY23_LORA_DATA_PATH = "data/retail_support_lora_sft.jsonl"
+DAY23_LORA_ADAPTER_DIR = "models/retail_support_lora"
+DAY23_LORA_REPORT_PATH = "reports/day23_lora_training.json"
+DAY23_LORA_MAX_LENGTH = 512
+DAY23_LORA_EPOCHS = 3

@@ -3,6 +3,7 @@
 from .agent import RetailMindAgent
 from .chatbot import SupportChatbot, retrieve_context
 from .client import LLMClient, LLMConfigurationError, LLMError
+from .lora import LoRAChatModel, build_lora_dataset, build_lora_examples, train_lora
 from .orchestrator import RetailMindOrchestrator
 from .prompts import build_chat_messages, build_system_prompt
 from .rag_chatbot import GroundedSupportChatbot
@@ -15,6 +16,7 @@ __all__ = [
     "GroundedSupportChatbot",
     "RetailMindAgent",
     "RetailMindOrchestrator",
+    "LoRAChatModel",
     "LLMClient",
     "LLMConfigurationError",
     "LLMError",
@@ -23,6 +25,8 @@ __all__ = [
     "VoiceSynthesizer",
     "answer",
     "build_chat_messages",
+    "build_lora_dataset",
+    "build_lora_examples",
     "build_summaries",
     "build_system_prompt",
     "chunk_texts",
@@ -36,4 +40,5 @@ __all__ = [
     "speak",
     "summarize_reviews",
     "synthesize_support_reply",
+    "train_lora",
 ]

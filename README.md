@@ -53,6 +53,8 @@ RetailMind AI is an incremental, end-to-end retail intelligence platform. Each d
 
 **Day 22 adds:** a LangGraph supervisor that plans a support workflow, hands off to order, inventory, and grounded support specialists, and combines their results. Specialists share the current request and their evidence through graph state; support citations are returned with `--show-sources`. See the [Day 22 increment notes](docs/DAY22_INCREMENT.md).
 
+**Day 23 adds:** a parameter-efficient LoRA fine-tuning pipeline for the grounded support generator. Reproducible training examples come from the approved catalog and policy data; training reports base and adapted held-out loss, trainable parameter count, and adapter size. After training, `lora-ask` uses the local adapter behind the existing RAG retriever and preserves citations. Follow the [Day 23 notebook](notebooks/19_day23_lora_finetuning.ipynb) for a short walkthrough, or see the [increment notes](docs/DAY23_INCREMENT.md) for the CLI.
+
 ---
 
 ## Dataset
@@ -101,6 +103,7 @@ retailmind-ai/
 │   ├── campaign_selections.json    # Day 16: hand-picked variation and clip filenames
 │   ├── prompt_library.json         # Day 15: nine approved image briefs
 │   ├── rag_evaluation.json             # Day 20: six Q&A benchmark cases
+│   ├── retail_support_lora_sft.jsonl   # Day 23: source-grounded LoRA examples
 │   └── raw/
 │       ├── Telco-Customer-Churn.csv
 │       ├── amazon_reviews_sample.csv   # Day 14: text, label, product_id
@@ -139,8 +142,9 @@ retailmind-ai/
 │   ├── train_day13.py   # Day 13: DistilBERT (frozen and fine-tuned) vs TF-IDF for sentiment, plus ticket routing
 │   ├── sentiment_service.py   # the text module: predict_sentiment() and route_ticket()
 │   ├── demand_service.py   # the demand module: forecast_next_day() (Day 9), forecast_weeks() (Day 10)
-│   ├── assistant/       # Days 14,17,19-22: assistant, voice, grounded RAG, agents
+│   ├── assistant/       # Days 14,17,19-23: assistant, voice, RAG, agents, LoRA
 │   │   ├── agent.py         # Day 21: LangChain tool-using retail agent
+│   │   ├── lora.py          # Day 23: catalog SFT data, PEFT training, local inference
 │   │   ├── orchestrator.py  # Day 22: LangGraph supervisor and specialist workflow
 │   │   ├── chatbot.py       # legacy Day 14 token-overlap chatbot (kept for comparison)
 │   │   ├── client.py        # thin LangChain/Gemini client (env-only key)
@@ -206,7 +210,8 @@ retailmind-ai/
 │   ├── 15_day18_rag_knowledge_base.ipynb  # Day 18: chunking, embeddings and FAISS search
 │   ├── 16_day19_rag_grounded_qa.ipynb     # Day 19: grounded RAG answers with sources
 │   ├── 17_day20_advanced_rag.ipynb        # Day 20: hybrid retrieval and evaluation
-│   └── 18_day21_agents_tools.ipynb        # Day 21: agents and tools
+│   ├── 18_day21_agents_tools.ipynb        # Day 21: agents and tools
+│   └── 19_day23_lora_finetuning.ipynb     # Day 23: train and use a small LoRA adapter
 ├── tests/
 │   ├── test_assistant.py # Day 14: offline tests with fake pipeline/LLM
 │   ├── test_creative.py  # Day 15: offline tests with fake diffusion pipeline/image
@@ -1113,6 +1118,11 @@ python -m src.assistant ask "How many units moved for stock code 85123A?"
 
 # Day 22 supervisor routes a multi-part request across specialists
 python -m src.assistant ask "Check invoice 536365 and explain the return policy" --show-sources
+
+# Day 23: prepare data, train a small adapter, and use it with grounded RAG
+python -m src.assistant lora-build
+python -m src.assistant lora-train --epochs 3
+python -m src.assistant lora-ask "What is the return window?" --show-sources
 ```
 
 The first re-ranking call downloads the cross-encoder model if it is not cached. Full evaluation generates answers with the configured Gemini model and uses RAGAS as an LLM judge; scores and the selected serving configuration are saved in `reports/day20_evaluation.json`. The retrieval-only run still loads the cross-encoder, but makes no LLM or RAGAS calls.
@@ -1154,12 +1164,13 @@ The first re-ranking call downloads the cross-encoder model if it is not cached.
 - [x] **Day 20 implementation** — Hybrid TF-IDF + FAISS retrieval, cross-encoder re-ranking, and an evaluation command that compares against Day 19 and records the winning configuration
 - [x] **Day 21** — LangChain tool-using agent for Online Retail order status and inventory lookups, connected to grounded RAG so it can answer and act
 - [x] **Day 22** — LangGraph supervisor routes support, order, and inventory work through specialists, shares request/result state, and combines grounded evidence
-- [ ] **Days 23–35** — API layer, monitoring, deployment and remaining RetailMind increments
+- [x] **Day 23** — Beginner-friendly LoRA notebook and training pipeline for grounded retail support, with source-level held-out evaluation and adapter-backed RAG inference
+- [ ] **Days 24–35** — API layer, monitoring, deployment and remaining RetailMind increments
 
 ---
 
 ## Tech stack
 
-`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` (Days 13-14, 17 TTS/CLIP) · `torch` · `sentence-transformers` / `faiss-cpu` / `langchain` / `ragas` (Days 18-20) · Gemini / LangGraph (Days 14,19-22) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
+`pandas` · `scikit-learn` · `joblib` · `xgboost` · `tensorflow` / `keras` (Day 5) · `transformers` / PEFT (Days 13-14, 17, 23) · `torch` · `sentence-transformers` / `faiss-cpu` / `langchain` / `ragas` (Days 18-20) · Gemini / LangGraph (Days 14,19-22) · `diffusers` (Days 15-16) — Python 3.11 or 3.12
 
 Built as part of the **RetailMind AI** 35-day incremental project.
