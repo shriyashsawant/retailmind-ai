@@ -33,4 +33,4 @@ The implementation follows the PEFT adapter pattern and applies the model's own 
 
 LoRA updates a small adapter instead of all base-model weights, so the specialization artifact is smaller and the trainable parameter count is reported. The held-out loss comparison makes the cost/quality trade-off visible.
 
-The current catalog is small, and the generated training examples are synthetic paraphrases of that approved data. A lower validation loss is not proof that every generated answer is correct; the runtime keeps RAG grounding and citations. No training run has been performed in the local shell because `transformers`, `peft`, and `accelerate` are not installed there.
+The current catalog is small, and the generated training examples are synthetic paraphrases of that approved data. A lower validation loss is not proof that every generated answer is correct; the runtime keeps RAG grounding and citations. No training run has been performed in the local shell because `peft` and `accelerate` are not installed there. Transformers is installed, but the adapter dependencies still need to be installed before training.
